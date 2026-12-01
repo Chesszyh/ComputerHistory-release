@@ -30,6 +30,7 @@ final class StatusModel: ObservableObject {
     @Published private(set) var reportText = ""
     @Published private(set) var reportMaterial = ""
     @Published private(set) var reportBusy = false
+    @Published private(set) var reportGenerating = false
     @Published private(set) var reportLoading = false
     @Published var reportMessage: String?
     @Published var reportError: String?
@@ -421,29 +422,43 @@ final class StatusModel: ObservableObject {
     func generateReport() {
         var arguments = ["report", "--kind", reportKind.rawValue, "--day", ReportPeriod.day(reportDate), "--wait-lock"]
         if !reportText.isEmpty { arguments.append("--overwrite") }
-        runReportCommand(arguments, message: "报告已生成")
+        runReportCommand(arguments, message: "报告已生成", generatingReport: true)
     }
 
-    func runReportCommand(_ arguments: [String], message: String) {
+    func runReportCommand(_ arguments: [String], message: String, generatingReport: Bool = false) {
         guard !reportBusy, !reportLoading else { return }
         let root = root
         let binary = commandExecutable
         reportBusy = true; reportError = nil; reportMessage = nil
+        reportGenerating = generatingReport
         reportTask = Task { [weak self] in
-            let error = await Task.detached { () -> String? in
-                do {
-                    try LocalCommand.run(binary.path, arguments + ["--out", root.path], timeout: 1800)
-                    return nil
-                } catch { return String(describing: error) }
-            }.value
+            let worker = Task.detached {
+                Result {
+                    try Task.checkCancellation()
+                    try LocalCommand.run(binary.path, arguments + ["--out", root.path], timeout: 1800,
+                                         cancelled: { Task<Never, Never>.isCancelled })
+                }
+            }
+            let result = await withTaskCancellationHandler(operation: { await worker.value }, onCancel: {
+                if generatingReport { worker.cancel() }
+            })
             guard let self, !self.stopped else { return }
             self.reportBusy = false
-            if let error { self.reportError = error }
-            else {
+            self.reportGenerating = false
+            self.reportTask = nil
+            switch result {
+            case .failure(is CancellationError): self.reportMessage = "报告生成已停止"
+            case .failure(let error): self.reportError = String(describing: error)
+            case .success:
                 self.loadReports()
                 self.reportMessage = message
             }
         }
+    }
+
+    func cancelReportGeneration() {
+        guard reportGenerating else { return }
+        reportTask?.cancel()
     }
 
     func copyReport(material: Bool) {

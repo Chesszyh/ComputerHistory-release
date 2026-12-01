@@ -88,6 +88,10 @@ struct ReportsPane: View {
                     .disabled(model.reportText.isEmpty || model.reportBusy)
                     .accessibilityIdentifier("report-copy")
                 Spacer()
+                if model.reportGenerating {
+                    Button("停止生成") { model.cancelReportGeneration() }
+                        .accessibilityIdentifier("report-cancel")
+                }
                 if model.reportBusy { ProgressView().controlSize(.small) }
             }.controlSize(.small)
             ScrollView {

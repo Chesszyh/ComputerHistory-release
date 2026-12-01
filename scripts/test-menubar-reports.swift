@@ -30,15 +30,42 @@ struct ReportsRegression {
         /synthetic/private/events.jsonl
         """, to: root.appendingPathComponent("memories/" + MemoryWriter.fileName(segmentID: segment)))
         _ = try ReportGenerator(root: root, client: nil).generate(period: period)
-        let model = StatusModel(root: root)
+        let command = root.appendingPathComponent("report-worker")
+        try """
+        #!/bin/sh
+        [ "$1" = report ] || exit 1
+        marker="$(dirname "$0")/report-worker.pid"
+        if [ -e "$marker" ]; then exit 0; fi
+        echo "$$" > "$marker"
+        exec /bin/sleep 30
+        """.write(to: command, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: command.path)
+        let model = StatusModel(root: root, commandExecutable: command)
         defer { model.shutdown() }
+        func wait(_ pending: () -> Bool) {
+            let deadline = Date().addingTimeInterval(5)
+            while pending() && Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+            precondition(!pending())
+        }
+        func verifyCancellation(cancel: () -> Void) throws {
+            let marker = root.appendingPathComponent("report-worker.pid")
+            let initialReport = model.reportText
+            model.generateReport()
+            precondition(model.reportBusy && model.reportGenerating)
+            wait { ((try? Data(contentsOf: marker).isEmpty) ?? true) }
+            let pid = Int32(try String(contentsOf: marker, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines))!
+            precondition(kill(pid, 0) == 0)
+            cancel()
+            wait { model.reportBusy }
+            precondition(kill(pid, 0) == -1 && errno == ESRCH, "Cancelled report process must be reaped")
+            precondition(!model.reportGenerating && model.reportError == nil && model.reportMessage == "报告生成已停止")
+            precondition(model.reportText == initialReport && !initialReport.isEmpty)
+            model.generateReport()
+            wait { model.reportBusy || model.reportLoading }
+            precondition(model.reportError == nil && model.reportMessage == "报告已生成" && model.reportText == initialReport)
+        }
         model.openReports()
         if CommandLine.arguments.contains("--background") {
-            func wait(_ pending: () -> Bool) {
-                let deadline = Date().addingTimeInterval(5)
-                while pending() && Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
-                precondition(!pending())
-            }
             model.reportDate = period.start.addingTimeInterval(-3600)
             model.loadReports()
             wait { model.reportLoading }
@@ -52,7 +79,8 @@ struct ReportsRegression {
             wait { model.reportBusy }
             let exported = try String(contentsOf: file, encoding: .utf8)
             precondition(exported.contains("Synthetic activity"))
-            print("PASS: rapid report-date changes and on-demand material export without a window")
+            try verifyCancellation { model.cancelReportGeneration() }
+            print("PASS: report-date changes, on-demand material export, cancellation, and retry without a window")
             return
         }
         let view = NSHostingView(rootView: StatusPanel(model: model))
@@ -87,6 +115,8 @@ struct ReportsRegression {
         stage("native copy button")
         click(125, 640 - 104)
         precondition(pasteboard.string(forType: .string) == model.reportText, "Copy report button must copy the entire report")
+        stage("native stop button")
+        try verifyCancellation { click(315, 640 - 104) }
         model.copyReport(material: true)
         let materialDeadline = Date().addingTimeInterval(5)
         while model.reportBusy && Date() < materialDeadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
@@ -115,6 +145,6 @@ struct ReportsRegression {
         stage("back navigation")
         click(30, 617)
         precondition(!model.showsReports, "Back button must return to the timeline")
-        print("PASS: report panel, native copy button, complete AI material, TXT export, optional backup settings, and back navigation")
+        print("PASS: report panel, native copy and stop buttons, cancellation and retry, AI material, TXT export, optional backup settings, and back navigation")
     }
 }
