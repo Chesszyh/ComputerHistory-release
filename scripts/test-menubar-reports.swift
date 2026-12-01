@@ -74,6 +74,15 @@ struct ReportsRegression {
             model.loadReports()
             wait { model.reportLoading }
             precondition(!model.reportText.isEmpty && model.reportMaterial.isEmpty)
+            let savedFile = ActivityReport.url(root: root, period: period)
+            let original = try Data(contentsOf: savedFile)
+            try Data("invalid report".utf8).write(to: savedFile)
+            model.loadReports()
+            wait { model.reportLoading }
+            precondition(model.reportError?.contains("请重新生成报告") == true)
+            try original.write(to: savedFile)
+            model.loadReports()
+            wait { model.reportLoading }
             let file = root.appendingPathComponent("background.txt")
             model.saveReport(to: file, material: true)
             wait { model.reportBusy }

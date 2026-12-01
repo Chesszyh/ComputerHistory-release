@@ -107,7 +107,8 @@ struct SettingsRegression {
             (parent as? NSPopUpButton).map { [$0] } ?? parent.subviews.flatMap(popups)
         }
         func edit(_ id: String, value: String) {
-            let placeholders = ["model-name": "deepseek-flash", "model-output-budget": "32768", "model-reasoning": "留空使用服务默认值", "collector-days": "0 表示不按天数清理"]
+            let placeholders = ["model-name": "deepseek-flash", "model-url": "https://api.deepseek.com",
+                "model-output-budget": "32768", "model-reasoning": "留空使用服务默认值", "collector-days": "0 表示不按天数清理"]
             guard let field = fields(panel).first(where: { $0.placeholderString == placeholders[id] }) else {
                 fatalError("Missing settings field: \(id)")
             }
@@ -161,6 +162,31 @@ struct SettingsRegression {
         saveByClick()
         precondition(try! ModelSettings.load(root: root)?.outputTokenBudget == 16384)
         precondition(try! ModelSettings.load(root: root)?.fullInput == true)
+        stage("endpoint validation returns to the offending field")
+        let modelFile = root.appendingPathComponent("model.json")
+        let savedModel = try Data(contentsOf: modelFile)
+        model.addModelEndpoint()
+        let invalidEndpointID = model.editingEndpointID
+        precondition(model.modelEndpoints.last?.addressError != nil)
+        model.settingsTab = .routing
+        settle()
+        saveByClick()
+        precondition(model.settingsTab == .model && model.showsEndpointEditor && model.editingEndpointID == invalidEndpointID)
+        precondition(model.modelSettingsError?.contains("服务地址") == true)
+        precondition(try! Data(contentsOf: modelFile) == savedModel)
+        settle()
+        edit("model-url", value: "http://127.0.0.1:4321/v1")
+        precondition(model.modelEndpoints.last?.addressError == nil && model.modelSettingsError == nil)
+        model.removeEditingModelEndpoint()
+        model.showsEndpointEditor = false
+        model.modelRoutingMode = .template
+        model.settingsTab = .model
+        settle()
+        saveByClick()
+        precondition(model.settingsTab == .routing && model.modelSettingsError?.contains("任务模板") == true)
+        precondition(try! Data(contentsOf: modelFile) == savedModel)
+        model.modelRoutingMode = .unified
+        model.settingsTab = .model
         stage("model group persistence")
         let originalID = model.primaryGroupID
         model.addModelGroup()
@@ -409,10 +435,13 @@ struct SettingsRegression {
         precondition(try! CollectorConfig.load(rootDirectory: root).retention.maxAgeDays == 6, "Invalid edits must not overwrite valid settings")
         try Data("invalid JSON".utf8).write(to: CollectorConfig.fileURL(rootDirectory: root))
         model.loadConfigurationDrafts()
-        precondition(!model.collectorConfigurationLoaded && model.collectorSettingsError != nil)
+        precondition(!model.collectorConfigurationLoaded && model.collectorSettingsError?.contains("「config.json」的格式无效") == true)
         model.saveCollectorConfiguration()
         precondition(try! String(contentsOf: CollectorConfig.fileURL(rootDirectory: root), encoding: .utf8) == "invalid JSON",
             "A failed load must not silently replace a user's configuration")
+        try Data("invalid JSON".utf8).write(to: modelFile)
+        model.loadConfigurationDrafts()
+        precondition(!model.modelConfigurationLoaded && model.modelSettingsError?.contains("「model.json」的格式无效") == true)
         stage("backup settings")
         model.settingsTab = .backup
         settle()

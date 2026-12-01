@@ -4,6 +4,45 @@ import AppKit
 import ComputerHistoryCore
 import SwiftUI
 
+private func fileFeedback(_ error: Error, file: String, saving: Bool = false,
+                          formatAction: String = "请修正文件格式后重试。") -> String {
+    let action = saving ? "保存" : "读取"
+    if error is DecodingError {
+        return "「\(file)」的格式无效。\(formatAction)"
+    }
+    if let error = error as? CocoaError {
+        switch error.code {
+        case .fileReadCorruptFile, .fileReadInapplicableStringEncoding, .propertyListReadCorrupt:
+            return "「\(file)」的格式无效。\(formatAction)"
+        case .fileReadNoPermission, .fileWriteNoPermission:
+            let operation = error.code == .fileWriteNoPermission ? "写入" : "读取"
+            return "无法\(operation)「\(file)」。请检查所在文件夹的\(operation)权限后重试。"
+        case .fileReadNoSuchFile, .fileNoSuchFile:
+            return "找不到「\(file)」。请确认文件或所在文件夹仍存在后重试。"
+        case .fileWriteOutOfSpace:
+            return "磁盘空间不足，无法保存「\(file)」。请释放空间后重试。"
+        case .fileWriteVolumeReadOnly:
+            return "「\(file)」所在磁盘是只读的。请改用可写位置后重试。"
+        case .fileReadUnknown, .fileWriteUnknown:
+            return "无法\(action)「\(file)」。请检查文件及所在磁盘后重试。"
+        default: break
+        }
+    }
+    return String(describing: error)
+}
+
+@MainActor
+final class LiveActivity: ObservableObject {
+    struct Snapshot: Equatable {
+        var app = "—"
+        var bundleID: String?
+        var window: String?
+        var since = Date()
+    }
+
+    @Published var snapshot = Snapshot()
+}
+
 /// 托盘应用的状态源。
 ///
 /// 分两个刷新节奏：当前活动每秒更新（跟随前台应用），
@@ -12,10 +51,8 @@ import SwiftUI
 final class StatusModel: ObservableObject {
 
     /// 此刻的前台应用与窗口。
-    @Published private(set) var frontApp: String = "—"
-    @Published private(set) var frontBundleID: String?
-    @Published private(set) var frontWindow: String?
-    @Published private(set) var frontSince: Date = Date()
+    let liveActivity = LiveActivity()
+    @Published private var frontIsLoginWindow = false
     /// 采集器最近一次写入事件的时间。
     @Published private(set) var lastEventAt: Date?
 
@@ -73,6 +110,7 @@ final class StatusModel: ObservableObject {
     @Published var settingsTab: SettingsTab = .prompts
     @Published var modelGroups: [ModelGroupDraft] = []
     @Published var showsModelLibrary = false
+    @Published var showsEndpointEditor = false
     @Published var modelEndpoints: [ModelEndpointDraft] = []
     @Published var editingEndpointID = ""
     @Published var editingGroupID = ""
@@ -257,21 +295,24 @@ final class StatusModel: ObservableObject {
         guard !stopped, control.recording, liveTask == nil else { return }
         let app = FrontmostApplication.current()
         let bundle = app?.bundleIdentifier
-        let name = AwayPeriods.isLoginWindow(app) ? "离开电脑" : (app?.name ?? bundle ?? "—")
-        if bundle != frontBundleID {
-            frontBundleID = bundle
-            frontSince = Date()
+        let isLoginWindow = AwayPeriods.isLoginWindow(app)
+        var activity = liveActivity.snapshot
+        if bundle != activity.bundleID {
+            activity.bundleID = bundle
+            activity.since = Date()
         }
-        if name != frontApp { frontApp = name }
-        if AwayPeriods.isLoginWindow(app) { frontWindow = "登录界面 · 暂停采集"; return }
-        guard panelVisible else { return }
+        activity.app = isLoginWindow ? "离开电脑" : (app?.name ?? bundle ?? "—")
+        if isLoginWindow { activity.window = "登录界面 · 暂停采集" }
+        if activity != liveActivity.snapshot { liveActivity.snapshot = activity }
+        if isLoginWindow != frontIsLoginWindow { frontIsLoginWindow = isLoginWindow }
+        guard panelVisible, !isLoginWindow else { return }
         let pid = app?.processIdentifier
         liveTask = Task { [weak self] in
             let window = await TrayWindowReader.shared.read(pid: pid)
             guard let self else { return }
             self.liveTask = nil
             guard !self.stopped, self.control.recording, FrontmostApplication.current()?.processIdentifier == pid else { return }
-            if self.frontWindow != window?.title { self.frontWindow = window?.title }
+            if self.liveActivity.snapshot.window != window?.title { self.liveActivity.snapshot.window = window?.title }
         }
     }
 
@@ -413,7 +454,8 @@ final class StatusModel: ObservableObject {
             guard let self, !self.stopped, !Task.isCancelled else { return }
             switch result {
             case .success(let text): self.reportText = text
-            case .failure(let error): self.reportError = String(describing: error)
+            case .failure(let error):
+                self.reportError = fileFeedback(error, file: period.title, formatAction: "请重新生成报告。")
             }
             self.reportLoading = false
         }
@@ -473,7 +515,7 @@ final class StatusModel: ObservableObject {
             do {
                 try ActivityExport.write(ActivityExport.formatted(text, format: url.pathExtension), to: url)
                 model.reportMessage = "已导出 \(url.lastPathComponent)"; model.reportError = nil
-            } catch { model.reportError = String(describing: error) }
+            } catch { model.reportError = fileFeedback(error, file: url.lastPathComponent, saving: true) }
         }
     }
 
@@ -540,13 +582,13 @@ final class StatusModel: ObservableObject {
     // MARK: - 菜单栏图标
 
     var isStalled: Bool {
-        status.isStalled && control.recording && frontBundleID != "com.apple.loginwindow"
+        status.isStalled && control.recording && !frontIsLoginWindow
     }
 
     /// 图标反映采集状态：正常、停滞、未运行。
     var menuBarSymbol: String {
         if !status.process.running { return "clock.badge.xmark" }
-        if !control.recording || frontBundleID == "com.apple.loginwindow" { return "pause.circle" }
+        if !control.recording || frontIsLoginWindow { return "pause.circle" }
         if isStalled || status.inputListening?.enabled == false || status.inputListening?.keyboard == false { return "clock.badge.exclamationmark" }
         return "clock.arrow.circlepath"
     }
@@ -554,7 +596,7 @@ final class StatusModel: ObservableObject {
     var stateLabel: String {
         if !status.process.running { return "未采集" }
         if !control.recording { return "已暂停" }
-        if frontBundleID == "com.apple.loginwindow" { return "已离开" }
+        if frontIsLoginWindow { return "已离开" }
         if status.inputListening?.enabled == false || status.inputListening?.keyboard == false { return "输入监听异常" }
         if isStalled { return "已停滞" }
         return "采集中"
@@ -562,7 +604,7 @@ final class StatusModel: ObservableObject {
 
     var stateColor: StatusColor {
         if !status.process.running { return .secondary }
-        if !control.recording || frontBundleID == "com.apple.loginwindow" { return .secondary }
+        if !control.recording || frontIsLoginWindow { return .secondary }
         if isStalled || status.inputListening?.enabled == false || status.inputListening?.keyboard == false { return .warning }
         return .ok
     }
@@ -580,11 +622,6 @@ final class StatusModel: ObservableObject {
         if seconds < 3600 { return "\(seconds / 60) 分钟前" }
         if seconds < 86400 { return "\(seconds / 3600) 小时前" }
         return "\(seconds / 86400) 天前"
-    }
-
-    /// 当前窗口已持续多久。
-    var frontDurationLabel: String {
-        relativeLabel(frontSince).replacingOccurrences(of: "前", with: "")
     }
 
     typealias TimelineItem = TrayTimelineItem
@@ -893,15 +930,18 @@ final class StatusModel: ObservableObject {
             dailyBudget = groups.dailyBudget.map(String.init(describing:)) ?? ""
             monthlyBudget = groups.monthlyBudget.map(String.init(describing:)) ?? ""
             modelConfigurationLoaded = true
-        } catch { modelSettingsError = String(describing: error) }
+        } catch { modelSettingsError = fileFeedback(error, file: "model.json") }
         do {
             collectorDraft = CollectorSettingsDraft(try CollectorConfig.load(rootDirectory: root))
             collectorConfigurationLoaded = true
         }
-        catch { collectorSettingsError = String(describing: error) }
+        catch { collectorSettingsError = fileFeedback(error, file: "config.json") }
     }
 
     func setModelEndpointAddress(_ address: String, at index: Int) {
+        if let previous = modelSettingsError, previous == modelEndpoints[index].addressError {
+            modelSettingsError = nil
+        }
         modelEndpoints[index].baseURL = address
         modelEndpoints[index].availableModels = []
         modelEndpoints[index].catalogMessage = nil
@@ -1039,14 +1079,30 @@ final class StatusModel: ObservableObject {
     func saveModelConfiguration() {
         guard modelConfigurationLoaded else { return }
         do {
-            let endpoints = try modelEndpoints.map { try $0.value() }
-            let groups = try modelGroups.map { draft in
-                guard let endpoint = endpoints.first(where: { $0.id == draft.endpointID }) else {
-                    throw ConfigurationInputError.invalid("请为「\(draft.name)」选择端点。")
+            let endpoints = try modelEndpoints.map { draft in
+                do { return try draft.value() }
+                catch {
+                    editingEndpointID = draft.id
+                    showsEndpointEditor = true
+                    settingsTab = .model
+                    throw error
                 }
-                return try draft.value(endpoint: endpoint)
+            }
+            let groups = try modelGroups.map { draft in
+                do {
+                    guard let endpoint = endpoints.first(where: { $0.id == draft.endpointID }) else {
+                        throw ConfigurationInputError.invalid("请为「\(draft.name)」选择端点。")
+                    }
+                    return try draft.value(endpoint: endpoint)
+                } catch {
+                    editingGroupID = draft.id
+                    showsModelLibrary = true
+                    settingsTab = .model
+                    throw error
+                }
             }
             guard modelRoutingMode == .unified || selectedTaskTemplate != nil else {
+                settingsTab = .routing
                 throw ConfigurationInputError.invalid("请选择任务模板。")
             }
             let settings = try ModelGroups(groups: groups,
@@ -1071,7 +1127,7 @@ final class StatusModel: ObservableObject {
             try settings.save(root: root)
             modelSettingsError = nil
             modelSettingsMessage = "已保存，下一次总结使用所选模型"
-        } catch { modelSettingsError = String(describing: error); modelSettingsMessage = nil }
+        } catch { modelSettingsError = fileFeedback(error, file: "model.json", saving: true); modelSettingsMessage = nil }
     }
 
     func deleteTimelineItem(_ item: TimelineItem) {
@@ -1107,7 +1163,7 @@ final class StatusModel: ObservableObject {
             try config.jsonData().write(to: CollectorConfig.fileURL(rootDirectory: root), options: .atomic)
             collectorSettingsError = nil
             collectorSettingsMessage = "已保存；运行中的采集器会自动读取"
-        } catch { collectorSettingsError = String(describing: error); collectorSettingsMessage = nil }
+        } catch { collectorSettingsError = fileFeedback(error, file: "config.json", saving: true); collectorSettingsMessage = nil }
     }
 
     func loadSummaryDraft() {
@@ -1126,7 +1182,7 @@ final class StatusModel: ObservableObject {
         do {
             timelineMode = try SummarySettings.load(root: root).timelineMode
             timelineSettingsLoaded = true
-        } catch { timelineSettingsError = String(describing: error) }
+        } catch { timelineSettingsError = fileFeedback(error, file: "summary.json") }
     }
 
     func saveTimelineSettings() {
@@ -1139,7 +1195,7 @@ final class StatusModel: ObservableObject {
             timelineSettingsMessage = "模式已保存"
             showsTimelineRecalculation = true
             refreshSlow()
-        } catch { timelineSettingsError = String(describing: error) }
+        } catch { timelineSettingsError = fileFeedback(error, file: "summary.json", saving: true) }
     }
 
     func recalculateTimeline(_ scope: TimelineRecalculation) {
@@ -1182,7 +1238,7 @@ final class StatusModel: ObservableObject {
             try settings.save(root: root)
             summarySettingsError = nil
             summaryMessage = "已保存，后续生成任务生效"
-        } catch { summarySettingsError = String(describing: error); summaryMessage = nil }
+        } catch { summarySettingsError = fileFeedback(error, file: "summary.json", saving: true); summaryMessage = nil }
     }
 
     func openConfiguration(_ name: String) {

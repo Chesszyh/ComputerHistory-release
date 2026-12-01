@@ -63,33 +63,42 @@ struct StatusPanel: View {
                 .padding(.top, 12)
                 .padding(.bottom, 8)
 
-            LiveActivityCard(model: model)
+            LiveActivityCard(activity: model.liveActivity, relativeLabel: model.relativeLabel)
                 .padding(.horizontal, 14)
                 .padding(.bottom, 10)
 
             Divider().opacity(0.4)
 
             ScrollView(.vertical, showsIndicators: true) {
-                VStack(alignment: .leading, spacing: 14) {
-                    RuntimeSection(model: model)
-                    SettingsSection(model: model)
-                    VStack(spacing: 1) {
-                        PanelNavigationRow(title: "总结用量与费用", icon: "chart.xyaxis.line", detail: model.usageLoaded ? "\(model.modelRequests.count) 次请求" : "") { model.showsUsage = true }
-                        PanelNavigationRow(title: "日报、周报与导出", icon: "doc.text") { model.openReports() }
-                            .accessibilityIdentifier("open-reports")
+                LazyVStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        RuntimeSection(model: model)
+                        SettingsSection(model: model)
+                        VStack(spacing: 1) {
+                            PanelNavigationRow(title: "总结用量与费用", icon: "chart.xyaxis.line", detail: model.usageLoaded ? "\(model.modelRequests.count) 次请求" : "") { model.showsUsage = true }
+                            PanelNavigationRow(title: "日报、周报与导出", icon: "doc.text") { model.openReports() }
+                                .accessibilityIdentifier("open-reports")
+                        }
+                        .background(Color.primary.opacity(0.035))
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        if let error = model.modelFailure {
+                            Button { model.showsUsage = true } label: {
+                                Label("总结请求失败：" + error, systemImage: "exclamationmark.circle")
+                                    .font(.system(size: 10)).foregroundStyle(.orange).lineLimit(2)
+                            }.buttonStyle(.plain)
+                        }
+                        if let error = model.timelineError {
+                            Text(error).font(.system(size: 10)).foregroundStyle(.red)
+                        }
+                        TimelineHeading(model: model)
                     }
-                    .background(Color.primary.opacity(0.035))
-                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    if let error = model.modelFailure {
-                        Button { model.showsUsage = true } label: {
-                            Label("总结请求失败：" + error, systemImage: "exclamationmark.circle")
-                                .font(.system(size: 10)).foregroundStyle(.orange).lineLimit(2)
-                        }.buttonStyle(.plain)
+                    // Keep the individual rows in the scroll view's own lazy stack.
+                    ForEach(timelineEntries) { entry in
+                        switch entry {
+                        case .day(let day): timelineDayHeading(day)
+                        case .summary(let item): TimelineRow(item: item, model: model)
+                        }
                     }
-                    if let error = model.timelineError {
-                        Text(error).font(.system(size: 10)).foregroundStyle(.red)
-                    }
-                    TimelineSection(model: model)
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
@@ -107,6 +116,44 @@ struct StatusPanel: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
         }
+    }
+
+    private enum TimelineEntry: Identifiable {
+        case day(String)
+        case summary(TrayTimelineItem)
+
+        enum ID: Hashable {
+            case day(String)
+            case summary(String)
+        }
+
+        var id: ID {
+            switch self {
+            case .day(let day): .day(day)
+            case .summary(let item): .summary(item.id)
+            }
+        }
+    }
+
+    private var timelineEntries: [TimelineEntry] {
+        model.timelineGroups.flatMap { group in
+            [.day(group.day)] + group.items.map(TimelineEntry.summary)
+        }
+    }
+
+    private func timelineDayHeading(_ day: String) -> some View {
+        HStack(spacing: DesignTokens.Spacing.sm) {
+            Text(model.dayLabel(day))
+                .font(DesignTokens.Typography.footnoteSemibold)
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(Capsule().fill(DesignTokens.Colors.sectionHeaderFill))
+            Rectangle()
+                .fill(Color.primary.opacity(0.08))
+                .frame(height: 0.5)
+        }
+        .padding(.top, DesignTokens.Spacing.xs)
     }
 
     private var header: some View {
@@ -160,7 +207,8 @@ struct StatusPanel: View {
 // MARK: - 当前活动聚焦卡片
 
 struct LiveActivityCard: View {
-    @ObservedObject var model: StatusModel
+    @ObservedObject var activity: LiveActivity
+    let relativeLabel: (Date?, Date) -> String
 
     var body: some View {
         HStack(alignment: .center, spacing: DesignTokens.Spacing.md10) {
@@ -169,18 +217,18 @@ struct LiveActivityCard: View {
 
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
                 HStack(spacing: DesignTokens.Spacing.sm6) {
-                    Text(model.frontApp)
+                    Text(activity.snapshot.app)
                         .font(DesignTokens.Typography.bodySemibold)
                         .lineLimit(1)
                     Spacer()
-                    TimelineView(.periodic(from: .now, by: 1)) { _ in
-                        Text(model.frontDurationLabel)
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        Text(relativeLabel(activity.snapshot.since, context.date).replacingOccurrences(of: "前", with: ""))
                             .font(DesignTokens.Typography.monoSub)
                             .foregroundStyle(.tertiary)
                     }
                 }
 
-                if let window = model.frontWindow, !window.isEmpty {
+                if let window = activity.snapshot.window, !window.isEmpty {
                     Text(window)
                         .font(DesignTokens.Typography.footnote)
                         .foregroundStyle(.secondary)
@@ -206,7 +254,7 @@ struct LiveActivityCard: View {
 
     @ViewBuilder
     private var appIconView: some View {
-        if let bundleID = model.frontBundleID,
+        if let bundleID = activity.snapshot.bundleID,
            let icon = ApplicationBadges.icon(for: bundleID) {
             Image(nsImage: icon)
                 .resizable()
@@ -421,11 +469,10 @@ private struct HistoryScrollObserver: NSViewRepresentable {
     }
 }
 
-struct TimelineSection: View {
+private struct TimelineHeading: View {
     @ObservedObject var model: StatusModel
 
     var body: some View {
-        // 分页已限制行数；天分组延迟布局会使追加后的滚动高度在 macOS 15 上停滞。
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
             HStack {
                 Text("历史活动")
@@ -445,8 +492,6 @@ struct TimelineSection: View {
                 ProgressView("正在加载历史活动").controlSize(.small)
             } else if model.timelineCount == 0 {
                 emptyStateView
-            } else {
-                dayGroupsView
             }
         }
     }
@@ -490,34 +535,6 @@ struct TimelineSection: View {
         .frame(maxWidth: .infinity, alignment: .center)
     }
 
-    @ViewBuilder
-    private var dayGroupsView: some View {
-        ForEach(model.timelineGroups, id: \.day) { group in
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                HStack(spacing: DesignTokens.Spacing.sm) {
-                    Text(model.dayLabel(group.day))
-                        .font(DesignTokens.Typography.footnoteSemibold)
-                        .foregroundStyle(.primary)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2)
-                        .background(
-                            Capsule()
-                                .fill(DesignTokens.Colors.sectionHeaderFill)
-                        )
-                    Rectangle()
-                        .fill(Color.primary.opacity(0.08))
-                        .frame(height: 0.5)
-                }
-                .padding(.top, DesignTokens.Spacing.xs)
-
-                VStack(spacing: DesignTokens.Spacing.sm) {
-                    ForEach(group.items) { item in
-                        TimelineRow(item: item, model: model)
-                    }
-                }
-            }
-        }
-    }
 }
 
 struct TimelineRow: View {
@@ -837,7 +854,7 @@ struct FoldedActivities: View {
     @ObservedObject var model: StatusModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        LazyVStack(alignment: .leading, spacing: 10) {
             ForEach(items) { child in
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 6) {
@@ -2082,7 +2099,7 @@ struct TrashPane: View {
                 Text(error).font(.system(size: 10)).foregroundStyle(.red).padding(.horizontal, 14)
             }
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
+                LazyVStack(alignment: .leading, spacing: 12) {
                     if model.deletedSummaries.isEmpty {
                         VStack(spacing: 8) {
                             Image(systemName: "trash")

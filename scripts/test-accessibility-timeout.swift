@@ -78,7 +78,7 @@ struct Probe {
             defer { model.shutdown() }
             for (label, expected) in [("menu-ready", title), ("menu-unavailable", nil), ("menu-recovered", title)] {
                 let deadline = ContinuousClock.now + .seconds(10)
-                while FrontmostApplication.current()?.processIdentifier != pid || model.frontWindow != expected {
+                while FrontmostApplication.current()?.processIdentifier != pid || model.liveActivity.snapshot.window != expected {
                     guard ContinuousClock.now < deadline else { fatalError("Menu did not reach \(label)") }
                     model.refreshLive()
                     RunLoop.main.run(until: Date().addingTimeInterval(0.15))

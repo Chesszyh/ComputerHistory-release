@@ -14,6 +14,9 @@ struct PermissionSetupPane: View {
                     permission("辅助功能", detail: "读取应用界面与交互对象", granted: model.permissionStatus?.accessibility, kind: "accessibility")
                     permission("输入监控", detail: "记录键盘、点击与滚动操作", granted: model.permissionStatus?.inputMonitoring, kind: "input")
                     permission("屏幕录制", detail: "仅在启用窗口文字识别时需要", granted: model.permissionStatus?.screenRecording, kind: "screen")
+                    Text("「前往授权」也会在访达中选中此应用，方便手动添加。")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     Divider()
                     HStack {
                         Text("模型密钥").font(.headline)

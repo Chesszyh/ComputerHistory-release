@@ -311,13 +311,26 @@ public struct ModelEndpointDraft: Identifiable, Sendable {
         requiresAPIKey = endpoint.requiresAPIKey; allowInsecureHTTP = endpoint.allowInsecureHTTP == true
     }
 
+    private func validatedAddress() throws -> URL {
+        guard let url = URL(string: baseURL.trimmingCharacters(in: .whitespacesAndNewlines)), url.host != nil else {
+            throw ConfigurationInputError.invalid("请填写完整的 HTTP 或 HTTPS 服务地址。")
+        }
+        try ModelTransport.validate(url, allowInsecureHTTP: allowInsecureHTTP)
+        return url
+    }
+
+    public var addressError: String? {
+        do {
+            _ = try validatedAddress()
+            return nil
+        } catch { return String(describing: error) }
+    }
+
     public func value() throws -> ModelEndpoint {
         let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !label.isEmpty else { throw ConfigurationInputError.invalid("请填写端点名称。") }
-        guard let url = URL(string: baseURL.trimmingCharacters(in: .whitespacesAndNewlines)), url.host != nil else {
-            throw ConfigurationInputError.invalid("请为「\(label)」填写完整的服务地址。")
-        }
-        return ModelEndpoint(id: id, name: label, baseURL: url, requiresAPIKey: requiresAPIKey, allowInsecureHTTP: allowInsecureHTTP)
+        return ModelEndpoint(id: id, name: label, baseURL: try validatedAddress(),
+                             requiresAPIKey: requiresAPIKey, allowInsecureHTTP: allowInsecureHTTP)
     }
 }
 

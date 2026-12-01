@@ -63,6 +63,11 @@ struct HistoryRegression {
         view.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.5))
         precondition(model.panelVisible && model.timelineCount == 120, "Window visible \(window.isVisible), model visible \(model.panelVisible), loaded \(model.timelineCount)")
+        var sharedPublications = 0
+        let liveSubscription = model.objectWillChange.sink { sharedPublications += 1 }
+        model.liveActivity.snapshot.window = "Synthetic title change"
+        precondition(sharedPublications == 0, "Frontmost window changes must not invalidate the shared timeline model")
+        liveSubscription.cancel()
         if canInspectAccessibility {
             precondition(inspectAccessibility { elements in
                 let labels = Set(elements.compactMap { accessibilityAttribute($0, kAXDescriptionAttribute) as? String })

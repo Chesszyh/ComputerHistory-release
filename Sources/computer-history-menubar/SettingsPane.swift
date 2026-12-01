@@ -228,30 +228,40 @@ struct SummarySettingsPane: View {
         }
     }
 
-    private func modelEndpointEditor(_ index: Int) -> some View {
-        Group {
-            SettingsField("端点名称", text: $model.modelEndpoints[index].name, placeholder: "例如：工作网关", id: "endpoint-name")
-            SettingsField("服务地址", text: Binding(get: {
-                model.modelEndpoints[index].baseURL
+    private func modelEndpointEditor(_ endpoint: ModelEndpointDraft) -> some View {
+        func endpointIndex() -> Int? { model.modelEndpoints.firstIndex { $0.id == endpoint.id } }
+        // SwiftUI may still query a field's binding while removing its endpoint editor.
+        func field<Value>(_ path: WritableKeyPath<ModelEndpointDraft, Value>,
+                          update: ((Int, Value) -> Void)? = nil) -> Binding<Value> {
+            Binding(get: {
+                endpointIndex().map { model.modelEndpoints[$0][keyPath: path] } ?? endpoint[keyPath: path]
             }, set: { value in
-                model.setModelEndpointAddress(value, at: index)
-            }), placeholder: "https://api.deepseek.com", id: "model-url")
-            Toggle("允许此服务使用明文 HTTP（活动内容和密钥可能被窃听）", isOn: $model.modelEndpoints[index].allowInsecureHTTP)
-            Toggle("服务需要密钥", isOn: $model.modelEndpoints[index].requiresAPIKey)
-            if model.modelEndpoints[index].requiresAPIKey {
-                SecureField("填写新密钥；留空保留现有密钥", text: $model.modelEndpoints[index].apiKey)
+                guard let index = endpointIndex() else { return }
+                if let update { update(index, value) }
+                else { model.modelEndpoints[index][keyPath: path] = value }
+            })
+        }
+
+        return Group {
+            SettingsField("端点名称", text: field(\.name), placeholder: "例如：工作网关", id: "endpoint-name")
+            SettingsField("服务地址", text: field(\.baseURL) { index, value in model.setModelEndpointAddress(value, at: index) },
+                          placeholder: "https://api.deepseek.com", id: "model-url", error: endpoint.addressError)
+            Toggle("允许此服务使用明文 HTTP（活动内容和密钥可能被窃听）", isOn: field(\.allowInsecureHTTP))
+            Toggle("服务需要密钥", isOn: field(\.requiresAPIKey))
+            if endpoint.requiresAPIKey {
+                SecureField("填写新密钥；留空保留现有密钥", text: field(\.apiKey))
                     .textFieldStyle(.roundedBorder).accessibilityIdentifier("model-key")
-                Text(!model.modelEndpoints[index].apiKey.isEmpty ? "保存后使用新密钥" :
-                    (model.modelEndpoints[index].removesAPIKey ? "保存后移除已存密钥" : model.apiKeyStatus(for: model.modelEndpoints[index])))
+                Text(!endpoint.apiKey.isEmpty ? "保存后使用新密钥" :
+                    (endpoint.removesAPIKey ? "保存后移除已存密钥" : model.apiKeyStatus(for: endpoint)))
                     .font(.system(size: 10)).foregroundStyle(.secondary)
-                if model.modelEndpoints[index].hasStoredAPIKey {
-                    Button(model.modelEndpoints[index].removesAPIKey ? "取消移除" : "移除已保存的密钥") {
-                        model.modelEndpoints[index].removesAPIKey.toggle()
+                if endpoint.hasStoredAPIKey {
+                    Button(endpoint.removesAPIKey ? "取消移除" : "移除已保存的密钥") {
+                        if let index = endpointIndex() { model.modelEndpoints[index].removesAPIKey.toggle() }
                     }.buttonStyle(.plain).foregroundStyle(Color.accentColor)
                 }
             }
-            fetchModelsButton(model.modelEndpoints[index])
-            if let message = model.modelEndpoints[index].catalogMessage {
+            fetchModelsButton(endpoint)
+            if let message = endpoint.catalogMessage {
                 Text(message).font(.system(size: 10)).foregroundStyle(.secondary)
             }
         }
@@ -307,6 +317,10 @@ struct SummarySettingsPane: View {
                 SettingsPicker("当前模板", selection: $model.selectedTaskTemplateID,
                     choices: [("", "选择模板")] + model.modelTaskTemplates.map { ($0.id, $0.name) })
                     .accessibilityIdentifier("task-template-picker")
+            } else {
+                Text("新建任务模板后即可按任务选择模型。")
+                    .font(DesignTokens.Typography.footnote).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("task-template-empty")
             }
             HStack {
                 if let template = model.selectedTaskTemplate {
@@ -377,7 +391,7 @@ struct SummarySettingsPane: View {
 
     private var modelEditor: some View {
         modelSettingsPage {
-            SettingsDisclosure("端点与认证", animatesExpansion: false) {
+            SettingsDisclosure("端点与认证", isExpanded: $model.showsEndpointEditor, animatesExpansion: false) {
                 SettingsPicker("端点", selection: $model.editingEndpointID, choices: model.modelEndpoints.map { ($0.id, $0.name) })
                 HStack {
                     Button("新增端点") { model.addModelEndpoint() }
@@ -385,8 +399,8 @@ struct SummarySettingsPane: View {
                     Button("删除端点", role: .destructive) { model.removeEditingModelEndpoint() }
                         .disabled(model.modelGroups.contains { $0.endpointID == model.editingEndpointID })
                 }
-                if let index = model.modelEndpoints.firstIndex(where: { $0.id == model.editingEndpointID }) {
-                    modelEndpointEditor(index)
+                if let endpoint = model.modelEndpoints.first(where: { $0.id == model.editingEndpointID }) {
+                    modelEndpointEditor(endpoint)
                 }
             }
             SettingsDisclosure("模型配置", isExpanded: $model.showsModelLibrary, animatesExpansion: false) {
@@ -567,8 +581,9 @@ private struct SettingsField: View {
     @Binding var text: String
     let placeholder: String
     let id: String
-    init(_ title: String, text: Binding<String>, placeholder: String, id: String) {
-        self.title = title; _text = text; self.placeholder = placeholder; self.id = id
+    let error: String?
+    init(_ title: String, text: Binding<String>, placeholder: String, id: String, error: String? = nil) {
+        self.title = title; _text = text; self.placeholder = placeholder; self.id = id; self.error = error
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -578,6 +593,13 @@ private struct SettingsField: View {
                 .font(DesignTokens.Typography.footnote)
                 .accessibilityLabel(title)
                 .accessibilityIdentifier(id)
+            if let error {
+                Text(error)
+                    .font(DesignTokens.Typography.caption)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier(id + "-error")
+            }
         }
     }
 }

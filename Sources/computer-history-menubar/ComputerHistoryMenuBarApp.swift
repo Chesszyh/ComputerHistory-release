@@ -65,8 +65,6 @@ struct ComputerHistoryMenuBarApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            // 宽度由面板自行决定：侧栏展开时整体加宽。这里不能再写死 width，
-            // 否则详情打开后会被裁掉。
             StatusPanel(model: model)
                 .frame(height: 640)
         } label: {
