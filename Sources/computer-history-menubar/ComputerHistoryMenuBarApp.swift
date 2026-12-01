@@ -72,6 +72,7 @@ struct ComputerHistoryMenuBarApp: App {
         } label: {
             // 用图形而非文字：菜单栏空间紧张，且状态靠标题栏提示即可。
             Image(systemName: model.menuBarSymbol)
+                .accessibilityLabel(Text("ComputerHistory，\(model.stateLabel)"))
         }
         .menuBarExtraStyle(.window)
     }

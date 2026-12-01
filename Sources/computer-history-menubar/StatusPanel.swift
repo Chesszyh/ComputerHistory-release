@@ -536,6 +536,23 @@ struct TimelineRow: View {
 
     private var endTimeLabel: String { model.timeLabel(item.endTimestamp) }
 
+    private var isSelected: Bool { model.selectedSummaryIDs.contains(item.id) }
+    private var selectionLabel: String { isSelected ? "取消选择摘要" : "选择摘要" }
+    private var expansionLabel: String {
+        model.isExpanded(item.id) ? "收起概要" : "展开概要"
+    }
+
+    private func activateSummary() {
+        if model.isSelectingSummaries { model.selectSummary(item) }
+        else { model.copySummary(of: item) }
+    }
+
+    private func toggleOverview() {
+        withAnimation(.easeInOut(duration: 0.16)) {
+            model.toggleExpanded(item.id)
+        }
+    }
+
     private var timeColumn: some View {
         VStack(alignment: .trailing, spacing: DesignTokens.Spacing.xxs) {
             Text(timeLabel)
@@ -595,11 +612,13 @@ struct TimelineRow: View {
             HStack(alignment: .top, spacing: DesignTokens.Spacing.md10) {
                 if model.isSelectingSummaries && !item.isAway {
                     Button { model.selectSummary(item) } label: {
-                        Image(systemName: model.selectedSummaryIDs.contains(item.id) ? "checkmark.circle.fill" : "circle")
+                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(Color.accentColor)
-                    .help("选择摘要")
+                    .help(selectionLabel)
+                    .accessibilityLabel(Text(selectionLabel))
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
 
                 timeColumn
@@ -656,25 +675,32 @@ struct TimelineRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
                 .gesture(TapGesture(count: 2).exclusively(before: TapGesture(count: 1)).onEnded { value in
-                    if model.isSelectingSummaries { model.selectSummary(item); return }
+                    if model.isSelectingSummaries { activateSummary(); return }
                     switch value {
                     case .first:
                         if item.children != nil { model.toggleExpanded(item.id) }
                         else { model.editSummary(item) }
-                    case .second: model.copySummary(of: item)
+                    case .second: activateSummary()
                     }
                 })
+                .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isButton)
-                .accessibilityAction { model.copySummary(of: item) }
-                .help(item.isAway ? "离开电脑记录" : item.children != nil ? "单击复制，双击展开活动" : "单击复制，双击编辑摘要")
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityAction { activateSummary() }
+                .accessibilityActions {
+                    if !item.isAway {
+                        Button(expansionLabel) { toggleOverview() }
+                        if model.canEditSummary(item) {
+                            Button("编辑摘要") { model.editSummary(item) }
+                        }
+                    }
+                }
+                .help(item.isAway ? "离开电脑记录" : model.isSelectingSummaries ? selectionLabel
+                      : item.children != nil ? "单击复制，双击展开活动" : "单击复制，双击编辑摘要")
 
                 // 概要展开：内容留在原地，不改变布局层级，也不打开新窗口。
                 if !item.isAway {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.16)) {
-                            model.toggleExpanded(item.id)
-                        }
-                    } label: {
+                    Button(action: toggleOverview) {
                         Image(systemName: model.isExpanded(item.id)
                               ? "ellipsis.circle.fill" : "ellipsis.circle")
                             .font(.system(size: 12))
@@ -685,7 +711,9 @@ struct TimelineRow: View {
                     }
                     .buttonStyle(.plain)
                     .padding(.top, 1)
-                    .help(model.isExpanded(item.id) ? "收起概要" : "展开概要详情")
+                    .help(expansionLabel)
+                    .accessibilityLabel(Text(expansionLabel))
+                    .accessibilityValue(model.isExpanded(item.id) ? "已展开" : "已收起")
                 }
             }
             .padding(.horizontal, DesignTokens.Spacing.md10)
@@ -1173,6 +1201,7 @@ struct ToolbarIconButton: View {
                 )
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text(tooltip))
         .onHover { hovering in
             isHovered = hovering
             hoverTask?.cancel()
@@ -1203,6 +1232,7 @@ struct ToolbarIconButton: View {
                     .fixedSize()
                     .offset(y: -30)
                     .allowsHitTesting(false)
+                    .accessibilityHidden(true)
                     .transition(.opacity)
                     .zIndex(10)
             }

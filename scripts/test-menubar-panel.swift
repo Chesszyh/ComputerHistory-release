@@ -1,7 +1,44 @@
 import SwiftUI
 import AppKit
+import ApplicationServices
 import Combine
 import ComputerHistoryCore
+
+private func accessibilityAttribute(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? {
+    var value: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
+    return value
+}
+
+@MainActor private func inspectAccessibility(_ check: ([AXUIElement]) -> Bool) -> Bool {
+    func descendants(_ element: AXUIElement) -> [AXUIElement] {
+        let children = accessibilityAttribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
+        return [element] + children.flatMap(descendants)
+    }
+    let application = AXUIElementCreateApplication(getpid())
+    AXUIElementSetMessagingTimeout(application, 1)
+    let windows = accessibilityAttribute(application, kAXWindowsAttribute) as? [AXUIElement] ?? []
+    return check(windows.flatMap(descendants))
+}
+
+@MainActor private func performSummaryAction(_ action: String, title: String) -> Bool {
+    inspectAccessibility { elements in
+        for element in elements {
+            guard (accessibilityAttribute(element, kAXDescriptionAttribute) as? String)?.contains(title) == true else { continue }
+            var names: CFArray?
+            guard AXUIElementCopyActionNames(element, &names) == .success else { continue }
+            for name in names as? [String] ?? [] {
+                if name == action { return AXUIElementPerformAction(element, name as CFString) == .success }
+                var description: CFString?
+                if AXUIElementCopyActionDescription(element, name as CFString, &description) == .success,
+                   description as String? == action {
+                    return AXUIElementPerformAction(element, name as CFString) == .success
+                }
+            }
+        }
+        return false
+    }
+}
 
 struct HistoryRegression {
     @MainActor static func main() {
@@ -13,7 +50,8 @@ struct HistoryRegression {
                 title: "整理项目文档 \(n + 1)", summary: "在编辑器中核对说明并更新项目文档。",
                 apps: ["example.editor"], sourceMemories: [])
         }).save(root: root)
-        _ = NSApplication.shared
+        NSApplication.shared.finishLaunching()
+        let canInspectAccessibility = AXIsProcessTrusted()
         let model = StatusModel(root: root)
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         precondition(model.timelineCount == 0, "Hidden startup must defer history")
@@ -25,6 +63,15 @@ struct HistoryRegression {
         view.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.5))
         precondition(model.panelVisible && model.timelineCount == 120, "Window visible \(window.isVisible), model visible \(model.panelVisible), loaded \(model.timelineCount)")
+        if canInspectAccessibility {
+            precondition(inspectAccessibility { elements in
+                let labels = Set(elements.compactMap { accessibilityAttribute($0, kAXDescriptionAttribute) as? String })
+                return ["刷新状态", "打开数据目录", "立即生成积压总结", "多选摘要并复制", "回收站", "退出计算机历史"]
+                    .allSatisfy { labels.contains($0) }
+            }, "Icon buttons must expose their operation labels")
+        } else {
+            print("SKIP: native accessibility labels and actions (test process lacks Accessibility permission)")
+        }
         window.orderOut(nil)
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         precondition(!model.panelVisible)
@@ -163,6 +210,24 @@ struct HistoryRegression {
         precondition(row.title == activity.title && row.summary == paper.title)
         precondition(row.endTimestamp == row.timestamp)
         precondition(row.children?.first?.endTimestamp == nextEnd, "Cross-window source coverage must stay with the child")
+        if canInspectAccessibility {
+            let bookingRow = detailRows[0]
+            window.contentView = NSHostingView(rootView: TimelineRow(item: bookingRow, model: detailsModel).padding(8).frame(width: 380))
+            detailsModel.toggleSummarySelection()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            let clipboardBeforeSelection = NSPasteboard.general.changeCount
+            precondition(performSummaryAction(kAXPressAction, title: bookingRow.title), "Summary must expose a default action")
+            precondition(detailsModel.selectedSummaryIDs.contains(bookingRow.id) && NSPasteboard.general.changeCount == clipboardBeforeSelection)
+            detailsModel.toggleSummarySelection()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            precondition(performSummaryAction("展开概要", title: bookingRow.title), "Summary must expose an expand action")
+            precondition(detailsModel.isExpanded(bookingRow.id))
+            precondition(performSummaryAction("编辑摘要", title: bookingRow.title), "Editable summary must expose an edit action")
+            precondition(detailsModel.editingSummary?.id == bookingRow.id)
+            detailsModel.editingSummary = nil
+            detailsModel.toggleExpanded(bookingRow.id)
+            print("PASS: native toolbar labels and summary accessibility actions")
+        }
         detailsModel.toggleExpanded(row.id)
         let details = NSHostingView(rootView: TimelineRow(item: row, model: detailsModel).padding(8).frame(width: 380))
         window.contentView = details
@@ -192,6 +257,6 @@ struct HistoryRegression {
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         precondition(disclosure.fittingSize.height > collapsedHeight + 20, "The incidental row must expand when clicking beyond its text")
         window.orderOut(nil)
-        print("PASS: bounded initial page, no loading near the top, incremental loading through 120 records, stable end, selected copy across pages, and passive and away presentation")
+        print("PASS: paginated history, selected copy across pages, and passive and away presentation")
     }
 }
