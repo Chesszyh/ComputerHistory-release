@@ -1,0 +1,47 @@
+Sources/ComputerHistoryCore/AXTextParser.swift
+  s_b307e20ff0f130::t_2cc1d664edad28 29,34-37,61
+Sources/ComputerHistoryCore/ActivityEvidence.swift
+  s_b307e20ff0f130::t_2cc1d664edad28 256-260,266-269
+  s_b307e20ff0f130::t_777c5ff93e2b77 264-265
+Sources/ComputerHistoryCore/AXTreeReader.swift
+  s_b307e20ff0f130::t_e4ed6707d7ad0c 44
+Sources/ComputerHistoryCore/FrontmostApplication.swift
+  s_b307e20ff0f130::t_e4ed6707d7ad0c 6-7,11-12,17,216,223
+Sources/ComputerHistoryCore/CollectionSession.swift
+  s_b307e20ff0f130::t_e4ed6707d7ad0c 188,193,222,760,765,769,778,813
+  s_b307e20ff0f130::t_2cc1d664edad28 539,542,551-552,564,917,920-922,925
+Sources/ComputerHistoryCore/EventStreamModels.swift
+  s_b307e20ff0f130::t_2cc1d664edad28 167-180
+  s_b307e20ff0f130::t_777c5ff93e2b77 159
+  s_c876ca26d7d239::t_72fa936a857635 181-182
+Tests/ComputerHistoryCoreTests/InteractionEvidenceTests.swift
+  s_b307e20ff0f130::t_1bee1bb7f4ab05 26-47
+Tests/ComputerHistoryCoreTests/ReviewRegressionTests.swift
+  s_b307e20ff0f130::t_1bee1bb7f4ab05 183-213
+Sources/ComputerHistoryCore/TextInputTracker.swift
+  s_b307e20ff0f130::t_e4ed6707d7ad0c 17-22,42,44-45,155,275,384
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5440f3f9e8004200fd4a710a300cbbbd7e5a308c",
+  "prompts": {},
+  "sessions": {
+    "s_b307e20ff0f130": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23125-9e38-7520-ae2c-17b5c9602fbd",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Chesszyh <chesszyh987@gmail.com>"
+    },
+    "s_c876ca26d7d239": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23129-a905-7f52-83ac-408598ea847a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Chesszyh <chesszyh987@gmail.com>"
+    }
+  }
+}
