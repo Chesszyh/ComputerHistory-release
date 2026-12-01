@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.1 - 2026-12-01
+
+- Keep text edits associated with the correct focused control and preserve numbered lines in multiline accessibility text used for summaries.
+- Render timeline and trash rows as needed, keep live window updates local to the activity card, and reduce repeated work when refreshing history or pruning event segments.
+- Add accessibility labels for toolbar commands and the menu bar status. Make timeline summaries accessible for expanding, editing, and selecting.
+- Stop manual daily or weekly report generation from the report panel and keep previously saved reports available.
+- Show service address errors next to the field, open the relevant editor when saving fails, and give clearer file errors and permission setup guidance.
+
 ## 0.5.0 - 2026-11-25
 
 - Configure an endpoint once and share its credentials across model configurations.
