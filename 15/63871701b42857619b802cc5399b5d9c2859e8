@@ -1,0 +1,27 @@
+Sources/computer-history-menubar/ReportsPane.swift
+  s_b307e20ff0f130::t_3cc9db6f5dbed2 91-94
+Sources/computer-history-menubar/StatusModel.swift
+  s_b307e20ff0f130::t_3cc9db6f5dbed2 33,425,428,433,435-441,447-452,459-461
+  s_b307e20ff0f130::t_e9fb678ee7bd22 442-444
+  s_b307e20ff0f130::t_9d832903c90ddd 462-463
+scripts/test-menubar-reports.swift
+  s_b307e20ff0f130::t_6fee470bf3629d 33-43,45-66,82-83,118-119,148
+docs/collector.md
+  s_b307e20ff0f130::t_1bee1bb7f4ab05 186-187
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1563871701b42857619b802cc5399b5d9c2859e8",
+  "prompts": {},
+  "sessions": {
+    "s_b307e20ff0f130": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23125-9e38-7520-ae2c-17b5c9602fbd",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Chesszyh <chesszyh987@gmail.com>"
+    }
+  }
+}
