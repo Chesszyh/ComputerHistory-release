@@ -124,7 +124,10 @@ final class TraySnapshotLoaderTests: XCTestCase {
         let unchanged = await loader.load(root: root)
         XCTAssertEqual(unchanged.memoriesParsed, 0)
         XCTAssertEqual(unchanged.groups, first.groups)
-        try "---\ntitle: rewritten\ndescription: new fixture\n---".write(to: memory, atomically: true, encoding: .utf8)
+        let handle = try FileHandle(forWritingTo: memory)
+        try handle.truncate(atOffset: 0)
+        try handle.write(contentsOf: Data("---\ntitle: rewritten\ndescription: new fixture\n---".utf8))
+        try handle.close()
         let rewritten = await loader.load(root: root)
         XCTAssertEqual(rewritten.memoriesParsed, 1)
         XCTAssertEqual(rewritten.groups.first?.items.first?.title, "rewritten")
@@ -138,6 +141,21 @@ final class TraySnapshotLoaderTests: XCTestCase {
         let deleted = await loader.load(root: root)
         XCTAssertTrue(deleted.groups.isEmpty)
         XCTAssertEqual(deleted.status.memories.pendingSegments, 1)
+    }
+
+    func testCachedDirectoryListingTracksNewMemoryFiles() async throws {
+        let root = try root()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let target = root.appendingPathComponent("memories")
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        let loader = TraySnapshotLoader()
+        let empty = await loader.load(root: root)
+        XCTAssertEqual(empty.status.memories.count, 0)
+        let memory = target.appendingPathComponent("2026-10-16T00-00-00Z-1234-10min-memory-summary.md")
+        try "---\ntitle: new fixture\ndescription: fixture\n---".write(to: memory, atomically: true, encoding: .utf8)
+        let added = await loader.load(root: root)
+        XCTAssertEqual(added.status.memories.count, 1)
+        XCTAssertEqual(added.groups.first?.items.first?.title, "new fixture")
     }
     func testLegacyBriefActivitiesUseNormalPresentationAndOriginalTitle() async throws {
         let root = try root(); defer { try? FileManager.default.removeItem(at: root) }

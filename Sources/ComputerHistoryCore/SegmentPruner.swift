@@ -37,17 +37,21 @@ public enum SegmentPruner {
 
         // 文件修改时间在复制或恢复后会失真；同段使用首条事件时间，
         // 无法区分时按目录名确定顺序，不把 UUID 当作创建时间。
-        let candidates: [(url: URL, started: Date, firstEvent: Date)] = entries.compactMap { url in
+        let dated: [(url: URL, started: Date)] = entries.compactMap { url in
             var isDir: ObjCBool = false
             guard fileManager.fileExists(atPath: url.path, isDirectory: &isDir),
                   isDir.boolValue,
                   let started = SegmentClock.date(fromSegmentID: url.lastPathComponent)
             else { return nil }
-            return (url, started, firstEventDate(in: url, started: started) ?? started)
-        }.sorted {
-            if $0.started != $1.started { return $0.started < $1.started }
-            if $0.firstEvent != $1.firstEvent { return $0.firstEvent < $1.firstEvent }
-            return $0.url.lastPathComponent < $1.url.lastPathComponent
+            return (url, started)
+        }
+        let buckets = Dictionary(grouping: dated, by: \.started)
+        let candidates = buckets.sorted { $0.key < $1.key }.flatMap { started, bucket -> [(url: URL, started: Date)] in
+            guard bucket.count > 1 else { return bucket }
+            return bucket.map { ($0, firstEventDate(in: $0.url, started: started) ?? started) }.sorted {
+                if $0.1 != $1.1 { return $0.1 < $1.1 }
+                return $0.0.url.lastPathComponent < $1.0.url.lastPathComponent
+            }.map(\.0)
         }
 
         func noteFailure(_ url: URL, operation: PruneReport.Failure.Operation, error: Error) {
@@ -83,13 +87,17 @@ public enum SegmentPruner {
             return report
         }
         let removable = candidates.filter { $0.url != newest.url }
+        var hasSummary: [URL: Bool] = [:]
         func summarized(_ item: URL) -> Bool {
+            if let cached = hasSummary[item] { return cached }
             let memory = rootDirectory.appendingPathComponent("memories")
                 .appendingPathComponent(MemoryWriter.fileName(segmentID: item.lastPathComponent))
-            guard let text = try? String(contentsOf: memory, encoding: .utf8) else { return false }
-            return !text.contains("\ngeneration: failed\n") && !text.contains("本节未由语言模型归纳：")
+            let usable = (try? String(contentsOf: memory, encoding: .utf8)).map {
+                !$0.contains("\ngeneration: failed\n") && !$0.contains("本节未由语言模型归纳：")
+            } ?? false
+            hasSummary[item] = usable
+            return usable
         }
-        let hasSummary = Dictionary(uniqueKeysWithValues: removable.map { ($0.url, summarized($0.url)) })
         var attempted: Set<URL> = []
         var removed: Set<URL> = []
 
@@ -99,7 +107,7 @@ public enum SegmentPruner {
                 try fileManager.removeItem(at: url)
                 removed.insert(url)
                 report.removedSegments += 1
-                if hasSummary[url] != true { report.removedWithoutSummary += 1 }
+                if !summarized(url) { report.removedWithoutSummary += 1 }
                 report.freedBytes += bytes
                 total = total.map { $0 - bytes }
             } catch {
@@ -111,21 +119,26 @@ public enum SegmentPruner {
             let cutoff = now.addingTimeInterval(-Double(retention.maxAgeDays) * 86_400)
             for item in removable where item.started < cutoff {
                 let grace = retention.unsummarizedMaxAgeDays
-                if hasSummary[item.url] != true, grace > retention.maxAgeDays,
-                   item.started >= now.addingTimeInterval(-Double(grace) * 86_400) { continue }
+                if grace > retention.maxAgeDays, item.started >= now.addingTimeInterval(-Double(grace) * 86_400),
+                   !summarized(item.url) { continue }
                 remove(item.url)
             }
         }
 
         // 读取不完整时无法判断是否超量；不能用缺失的字节数指导删除。
-        if retention.maxTotalBytes > 0 {
-            let priority = removable.filter { hasSummary[$0.url] == true } + removable.filter { hasSummary[$0.url] != true }
+        if retention.maxTotalBytes > 0, let bytes = total, bytes > retention.maxTotalBytes {
+            let eligible = removable.filter { !attempted.contains($0.url) }
+            let priority = eligible.filter { summarized($0.url) } + eligible.filter { !summarized($0.url) }
             for item in priority {
                 guard let bytes = total, bytes > retention.maxTotalBytes else { break }
                 remove(item.url)
             }
         }
 
+        if report.failures.isEmpty {
+            report.remainingBytes = total
+            return report
+        }
         // 删除失败可能已部分移除内容，最终报告重新读取仍在磁盘上的文件。
         var remaining = 0
         var complete = true

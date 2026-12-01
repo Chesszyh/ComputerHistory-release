@@ -69,8 +69,20 @@ public actor TraySnapshotLoader {
         var trailing: Bool
         var count: Int { newlines + (trailing ? 1 : 0) }
     }
+    private struct DirectoryListing {
+        var directory: URL
+        var stamp: Stamp
+        var entries: [URL]
+    }
+    private struct SegmentMetadata {
+        var stamp: Stamp
+        var value: EventStreamMetadata?
+        var eventCount: Int?
+    }
     private var counters: [URL: Counter] = [:]
-    private var sealedCounts: [URL: (events: Stamp, metadata: Stamp, count: Int)] = [:]
+    private var segmentMetadata: [URL: SegmentMetadata] = [:]
+    private var segmentListing: DirectoryListing?
+    private var memoryListing: DirectoryListing?
     private var memories: [URL: (stamp: Stamp, metadata: Stamp?, entry: MemoryIndex.Entry?)] = [:]
     private var narrativeStamp: Stamp?
     private var narrative = ActivityNarrative()
@@ -141,9 +153,40 @@ public actor TraySnapshotLoader {
 
     private func stamp(_ url: URL) -> Stamp? { FileStamp(url) }
 
+    private static func list(_ directory: URL, fileExtension: String? = nil,
+                             cached: inout DirectoryListing?) throws -> [URL] {
+        let current = FileStamp(directory)
+        if let cached, cached.directory == directory, cached.stamp == current { return cached.entries }
+        cached = nil
+        let entries = try FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
+        let matching = fileExtension.map { suffix in entries.filter { $0.pathExtension == suffix } } ?? entries
+        if let current { cached = .init(directory: directory, stamp: current, entries: matching) }
+        return matching
+    }
+
+    private func metadata(in directory: URL) -> SegmentMetadata? {
+        let file = directory.appendingPathComponent("metadata.json")
+        guard let current = FileStamp(file, followsSymlinks: true) else {
+            segmentMetadata[directory] = nil
+            return nil
+        }
+        if let cached = segmentMetadata[directory], cached.stamp == current { return cached }
+        let data = try? Data(contentsOf: file)
+        let value = data.flatMap { try? EventStreamJSON.makeDecoder().decode(EventStreamMetadata.self, from: $0) }
+        // Older segments may contain only the event count.
+        let count = value?.eventCount ?? data.flatMap {
+            ((try? JSONSerialization.jsonObject(with: $0)) as? [String: Any])?["eventCount"] as? Int
+        }
+        let entry = SegmentMetadata(stamp: current, value: value, eventCount: count.flatMap { $0 >= 0 ? $0 : nil })
+        if data != nil { segmentMetadata[directory] = entry }
+        return entry
+    }
+
     private var indicatorAwayStamp: Stamp?
     private var indicatorAwayReason: AwayPeriods.Reason?
-    private var segmentDirectoryStamp: Stamp?
+    private var indicatorSegmentRoot: URL?
+    private var indicatorSegmentStamp: Stamp?
     private var newestSegmentDirectories: [URL] = []
 
     /// 图标只需要最近一段的写入时间。同一时间窗重启可留下多个带后缀的段。
@@ -152,22 +195,21 @@ public actor TraySnapshotLoader {
         status.process = CollectorStatus.readProcess(root: root, fileManager: .default)
         guard status.process.running else { return status }
         let directory = root.appendingPathComponent("segments")
-        let current = stamp(directory)
-        if current != segmentDirectoryStamp {
-            let directories = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        let directories = (try? Self.list(directory, cached: &segmentListing)) ?? []
+        let current = segmentListing?.stamp
+        if indicatorSegmentRoot != root || current == nil || current != indicatorSegmentStamp {
             let buckets = directories.compactMap { url in
                 SegmentClock.date(fromSegmentID: url.lastPathComponent).map { ($0, url) }
             }
             let latest = buckets.map(\.0).max()
             newestSegmentDirectories = buckets.filter { $0.0 == latest }.map(\.1)
-            segmentDirectoryStamp = current
+            indicatorSegmentRoot = root
+            indicatorSegmentStamp = current
         }
         status.data.lastWriteAt = newestSegmentDirectories.compactMap { dir in
             let url = EventArchive.eventsURL(in: dir)
             if url.pathExtension == "gz",
-               let data = try? Data(contentsOf: dir.appendingPathComponent("metadata.json")),
-               let meta = try? EventStreamJSON.makeDecoder().decode(EventStreamMetadata.self, from: data),
-               let ended = meta.endedAt { return ended }
+               let ended = metadata(in: dir)?.value?.endedAt { return ended }
             return stamp(url)?.modified
         }.max()
         let awayStamp = stamp(root.appendingPathComponent("away.json"))
@@ -188,8 +230,7 @@ public actor TraySnapshotLoader {
         var incomplete = false
         let dirs: [URL]
         do {
-            dirs = try fm.contentsOfDirectory(at: segmentsDirectory,
-                includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
+            dirs = try Self.list(segmentsDirectory, cached: &segmentListing)
         } catch {
             dirs = []
             incomplete = fm.fileExists(atPath: segmentsDirectory.path)
@@ -208,8 +249,8 @@ public actor TraySnapshotLoader {
             seen.insert(url)
             count += 1
             bytes += Int(current.size)
-            let metadata = try? EventStreamJSON.makeDecoder().decode(EventStreamMetadata.self,
-                from: Data(contentsOf: dir.appendingPathComponent("metadata.json")))
+            let manifest = metadata(in: dir)
+            let metadata = manifest?.value
             if metadata?.damagedLines != nil { incomplete = true }
             let written = url.pathExtension == "gz" ? (metadata?.endedAt ?? current.modified) : current.modified
             lastWrite = max(lastWrite ?? written, written)
@@ -219,22 +260,14 @@ public actor TraySnapshotLoader {
                 earliest = min(earliest ?? date, date)
                 latest = max(latest ?? date, date)
             }
-            let metadataURL = dir.appendingPathComponent("metadata.json")
-            if let metadataStamp = stamp(metadataURL) {
+            if let manifest {
                 sealed.append(dir.lastPathComponent)
-                if let cached = sealedCounts[url], cached.events == current, cached.metadata == metadataStamp {
-                    events += cached.count
-                    continue
-                }
-                if let data = try? Data(contentsOf: metadataURL),
-                   let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                   let value = object["eventCount"] as? Int, value >= 0 {
-                    sealedCounts[url] = (current, metadataStamp, value)
+                if let value = manifest.eventCount {
                     counters[url] = nil
                     events += value
                     continue
                 }
-            } else { sealedCounts[url] = nil }
+            }
             if url.pathExtension == "gz" {
                 if let cached = counters[url], cached.stamp == current { events += cached.count }
                 else if let counted = CollectorStatus.countLines(at: url) {
@@ -272,9 +305,9 @@ public actor TraySnapshotLoader {
             } catch { incomplete = true; counters[url] = nil }
         }
         counters = counters.filter { seen.contains($0.key) }
-        sealedCounts = sealedCounts.filter { seen.contains($0.key) }
-        let listedFiles = ((try? fm.contentsOfDirectory(at: root.appendingPathComponent("memories"),
-                    includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []).filter { $0.pathExtension == "md" }
+        let knownSegments = Set(dirs)
+        segmentMetadata = segmentMetadata.filter { knownSegments.contains($0.key) }
+        let listedFiles = (try? Self.list(root.appendingPathComponent("memories"), fileExtension: "md", cached: &memoryListing)) ?? []
         let nStamp = stamp(ActivityNarrative.fileURL(root: root))
         let narrativeChanged = nStamp != narrativeStamp
         if narrativeChanged {

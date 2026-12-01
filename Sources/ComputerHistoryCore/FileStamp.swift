@@ -6,11 +6,11 @@ struct FileStamp: Equatable, Sendable {
     var modified: Date
     var inode: UInt64
 
-    init?(_ url: URL) {
+    init?(_ url: URL, followsSymlinks: Bool = false) {
         var value = stat()
         let result = url.withUnsafeFileSystemRepresentation { path in
             guard let path else { return Int32(-1) }
-            return lstat(path, &value)
+            return followsSymlinks ? stat(path, &value) : lstat(path, &value)
         }
         guard result == 0 else { return nil }
         size = UInt64(max(0, value.st_size))

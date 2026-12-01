@@ -50,14 +50,14 @@ public enum UIElementRenderDifference {
 
         // 从根开始按序比对；未变的根连同其"未变骨架"进入上下文。
         diffChildren(previous: previousNumbered, current: currentNumbered,
-                     depth: 0, indent: indent, options: options,
+                     depth: 0, indent: indent, options: options, includesUnchangedContext: includesUnchangedContext,
                      context: &context, additions: &additions, removedIDs: &removedIDs)
 
         var lines: [String] = []
         if summarizesRemovedElementIDs, !removedIDs.isEmpty {
             lines.append("Removed element IDs: " + formatRanges(removedIDs))
         }
-        if includesUnchangedContext { lines.append(contentsOf: context) }
+        lines.append(contentsOf: context)
         lines.append(contentsOf: additions)
 
         if !ignoreLineBudget, lines.count > lineBudget { return nil }
@@ -72,6 +72,7 @@ public enum UIElementRenderDifference {
         depth: Int,
         indent: Character,
         options: UIElementRenderLineOptions,
+        includesUnchangedContext: Bool,
         context: inout [String],
         additions: inout [String],
         removedIDs: inout [Int]
@@ -106,20 +107,13 @@ public enum UIElementRenderDifference {
             guard pi < previous.count, ci < current.count else { break }
 
             let oldNode = previous[pi], newNode = current[ci]
-            let eid = newNode.elementID ?? 0
             if contentEqual(oldNode, newNode) {
-                // 未变：作为上下文输出，并继续比对子节点。
-                // 注意要补 `~` 前缀——渲染器的 line(...) 产出的是 fullTree 形态（无前缀）。
-                var ctxLine = "~" + String(repeating: indent, count: depth)
-                if !options.contains(.withoutElementID) { ctxLine += "\(eid) " }
-                ctxLine += newNode.text
-                if !options.contains(.withoutDetailText),
-                   let d = newNode.detailText, !d.isEmpty {
-                    ctxLine += " " + d
+                if includesUnchangedContext {
+                    context.append("~" + UIElementRenderTree.line(for: newNode, elementID: newNode.elementID ?? 0,
+                        depth: depth, indent: indent, options: options))
                 }
-                context.append(ctxLine)
                 diffChildren(previous: oldNode.children, current: newNode.children,
-                             depth: depth + 1, indent: indent, options: options,
+                             depth: depth + 1, indent: indent, options: options, includesUnchangedContext: includesUnchangedContext,
                              context: &context, additions: &additions,
                              removedIDs: &removedIDs)
             } else {
