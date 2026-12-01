@@ -1,0 +1,23 @@
+VERSION
+  s_b307e20ff0f130::t_badf1b0f8c4818 1
+CHANGELOG.zh.md
+  s_b307e20ff0f130::t_badf1b0f8c4818 3-10
+CHANGELOG.md
+  s_b307e20ff0f130::t_badf1b0f8c4818 3-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5b3b6b91e5743e50298048f45fc0def850cdf001",
+  "prompts": {},
+  "sessions": {
+    "s_b307e20ff0f130": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23125-9e38-7520-ae2c-17b5c9602fbd",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Chesszyh <chesszyh987@gmail.com>"
+    }
+  }
+}
