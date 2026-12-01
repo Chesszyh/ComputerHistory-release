@@ -23,6 +23,28 @@ final class InteractionEvidenceTests: XCTestCase {
         XCTAssertEqual(ActivityEvidence.screenNodes(ax, includeChanges: true), ["Value: Synthetic updated result"])
     }
 
+    func testLegacyNumberedContinuationsRetainTheirText() {
+        let oldText = "0 文本 Value: Build steps\n1 install dependencies\n2 run tests\n\t1 文本 Value: next node"
+        let oldDiff = "+0 文本 Value: Build steps\n1 install dependencies\n2 run tests\n+\t1 文本 Value: next node"
+        let expected = ["Value: Build steps 1 install dependencies 2 run tests", "Value: next node"]
+        XCTAssertEqual(ActivityEvidence.screenNodes(.init(mode: .fullTree, text: oldText)), expected)
+        XCTAssertEqual(ActivityEvidence.screenNodes(.init(mode: .diffFromPrevious, text: oldDiff)), expected)
+    }
+
+    func testRecordedContinuationBoundariesSurviveEncoding() throws {
+        for (mode, marker) in [(EventStreamAXTree.Mode.fullTree, ""), (.diffFromPrevious, "+")] {
+            let lines = [
+                "\(marker)0 文本 Value: Build steps\r\n\(marker)\t1 文本 Value: install\n\t2 run tests",
+                "\(marker)\t1 文本 Value: next node",
+            ]
+            let snapshot = EventStreamAXTree(mode: mode, renderedLines: lines)
+            let recorded = try JSONDecoder().decode(EventStreamAXTree.self, from: JSONEncoder().encode(snapshot))
+            XCTAssertEqual(recorded.text, lines.joined(separator: "\n"))
+            XCTAssertEqual(ActivityEvidence.screenNodes(recorded),
+                           ["Value: Build steps \(marker)\t1 文本 Value: install \t2 run tests", "Value: next node"])
+        }
+    }
+
     func testFullMaterialReusesContextWithoutDroppingEvidenceOrReferences() {
         let start = Date(timeIntervalSince1970: 1_600_000_000)
         let app = EventStreamApp(name: "Synthetic", bundleIdentifier: "example.synthetic")

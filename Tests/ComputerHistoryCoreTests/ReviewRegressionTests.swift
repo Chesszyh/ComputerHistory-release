@@ -180,6 +180,37 @@ final class ReviewRegressionTests: XCTestCase {
         }
     }
 
+    func testCollidingFocusHashesDoNotShareTextOrInputActivity() throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let session = CollectionSession(configuration: .init(rootDirectory: root))
+        try session.start(now: now)
+        let id = try XCTUnwrap(session.currentSegmentID)
+        let owner = CollectionSession.FrontmostSnapshotContext(
+            app: .init(processIdentifier: 123, bundleIdentifier: "editor.app"), window: .init(windowID: 1))
+
+        func sample(_ value: String, field: Int32, tick: Double) {
+            var observation = TextInputTracker.Observation(value: value, focusIdentity: 1)
+            observation.focusReference = .init(element: AXUIElementCreateApplication(field))
+            session.sampleTextInput(context: owner,
+                readFocused: { (observation, .init(identifier: String(field))) },
+                now: now.addingTimeInterval(tick))
+        }
+
+        sample("first", field: 123, tick: 0.1)
+        session.noteInputActivity(in: owner, at: now.addingTimeInterval(0.2))
+        sample("first input", field: 123, tick: 0.3)
+        sample("preexisting value", field: 124, tick: 0.4)
+        sample("preexisting value changed", field: 124, tick: 0.5)
+        try session.stop(now: now.addingTimeInterval(1))
+
+        let records = try textRecords(root: root, id: id)
+        XCTAssertEqual(records.compactMap { $0.keyboard?.text }, [" input", " changed"])
+        XCTAssertEqual(records.compactMap { $0.keyboard?.target?.identifier }, ["123", "124"])
+        XCTAssertEqual(records.compactMap { $0.keyboard?.textEvidence }, [.editedValue, .uncertainValueChange])
+    }
+
     func testWindowAndDocumentChangesRebuildInputBaseline() throws {
         for nextWindow in [EventStreamWindow(title: "Other", url: "file:///first", windowID: 2),
                            EventStreamWindow(title: "Other", url: "file:///second", windowID: 1)] {

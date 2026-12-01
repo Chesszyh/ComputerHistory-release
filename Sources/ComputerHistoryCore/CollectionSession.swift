@@ -185,12 +185,12 @@ public final class CollectionSession {
     private struct TextContext {
         var owner: FrontmostSnapshotContext
         var epoch: Int
-        var focusIdentity: Int?
+        var focus: TextInputTracker.Focus
         var target: EventStreamAXElement?
     }
     private var textContext: TextContext?
     private var pendingText: [(fragment: TextInputTracker.Fragment, context: TextContext)] = []
-    private var inputActivity: (owner: FrontmostSnapshotContext, focus: Int?, at: Date)?
+    private var inputActivity: (owner: FrontmostSnapshotContext, focus: TextInputTracker.Focus, at: Date)?
     private var lastScroll: (owner: FrontmostSnapshotContext, at: Date)?
     private let scrollThrottleInterval: TimeInterval = 1.0
 
@@ -219,7 +219,7 @@ public final class CollectionSession {
     func noteInputActivity(in owner: FrontmostSnapshotContext?, at now: Date) {
         guard canSampleContent(), !isAway, let baseline = textContext,
               baseline.epoch == windowEpoch, owner?.matches(baseline.owner) == true else { return }
-        inputActivity = (baseline.owner, baseline.focusIdentity, now)
+        inputActivity = (baseline.owner, baseline.focus, now)
     }
 
     /// 供外部观察状态。
@@ -536,10 +536,10 @@ public final class CollectionSession {
         guard let window = context.window, window.windowID == result.windowID else { return }
         let lines = result.text.split(separator: "\n").enumerated().map { index, text in
             "\(index) 文本 Value: \(text)"
-        }.joined(separator: "\n")
+        }
         if append(kind: .windowChanged, at: now, app: context.app, window: window,
                   mouse: nil, keyboard: nil, selection: nil,
-                  ax: .init(mode: .fullTree, text: lines, source: "window_ocr")) {
+                  ax: .init(mode: .fullTree, renderedLines: lines, source: "window_ocr")) {
             lastWindowText = (context, result.text)
         }
     }
@@ -548,7 +548,8 @@ public final class CollectionSession {
         let app = context.app, window = context.window
         guard canSampleContent(), observeAvailability(app: app, now: now), !config.policy.shouldSuppress(app: app, window: window) else { return }
         let numbered = UIElementRenderTree.assignElementIDs(roots)
-        let treeText = UIElementRenderTree.text(numbered)
+        let treeLines = UIElementRenderTree.lines(numbered)
+        let treeText = treeLines.joined(separator: "\n")
         let expired = writer.map { SegmentClock.isExpired($0.startedAt, now: now) } ?? false
         if !force, !expired, treeText.isEmpty, lastSnapshotText == "", context.sameUnresolvedApp(as: treeContext) { return }
         if !context.matches(treeContext) || expired {
@@ -560,7 +561,7 @@ public final class CollectionSession {
         // 相同界面只记录一次，输入事件独立保存动作。
         if !force, !changed { return }
 
-        let ax = makeAXTree(current: numbered, currentText: treeText)
+        let ax = makeAXTree(current: numbered, currentLines: treeLines, currentText: treeText)
         if append(kind: .windowChanged, at: now, app: app, window: window,
                   mouse: nil, keyboard: nil, selection: nil, ax: ax) {
             previousTree = numbered
@@ -756,15 +757,16 @@ public final class CollectionSession {
         }
         guard canSampleContent(), let (snapshot, target) = readFocused(), canSampleContent() else { return nil }
         var obs = snapshot
-        if textContext?.focusIdentity != obs.focusIdentity {
+        if textContext?.focus != obs.focus {
             guard flushTextInput(at: now) else { return nil }
             textTracker.resetBaseline()
             pendingText = []
             textContext = nil
+            inputActivity = nil
         }
         if obs.hasInputActivity == nil, let inputActivity {
             let age = now.timeIntervalSince(inputActivity.at)
-            obs.hasInputActivity = owner.matches(inputActivity.owner) && inputActivity.focus == obs.focusIdentity
+            obs.hasInputActivity = owner.matches(inputActivity.owner) && inputActivity.focus == obs.focus
                 && age >= 0 && age <= 2
         }
         // 明确 placeholder 仅在没有编辑活动时排除；真正键入相同文字仍保留。
@@ -773,7 +775,7 @@ public final class CollectionSession {
             obs.isPlaceholder = true
         }
         let context = TextContext(owner: owner, epoch: windowEpoch,
-                                  focusIdentity: obs.focusIdentity, target: target)
+                                  focus: obs.focus, target: target)
         textContext?.owner = owner
         let fragments = textTracker.observe(obs, at: now)
         pendingText = fragments.map { ($0, textContext ?? context) }
@@ -808,7 +810,7 @@ public final class CollectionSession {
         let written = append(kind: .keyboardTextInput, at: now,
                app: context.owner.app, window: context.owner.window, mouse: nil,
                keyboard: EventStreamKeyboardInteraction(text: fragment.text, textEvidence: fragment.evidence,
-                                                        focusIdentity: context.focusIdentity, textReplaces: fragment.replaces, target: context.target),
+                                                        focusIdentity: context.focus.hash, textReplaces: fragment.replaces, target: context.target),
                selection: nil, ax: nil)
         if written, let segment = currentSegmentID {
             textTracker.acknowledge(fragment, reference: "\(segment)#\(eventID)")
@@ -912,18 +914,15 @@ public final class CollectionSession {
 
     /// 生成差分 ax：有上一帧则为 `diffFromPrevious`，否则整树。
     /// 超预算时 `lines(...)` 返回 nil，回退为整树——与实测行为一致。
-    private func makeAXTree(current: [UIElementRender],
+    private func makeAXTree(current: [UIElementRender], currentLines: [String],
                             currentText: String) -> EventStreamAXTree? {
         guard !current.isEmpty else { return nil }
-        guard let previous = previousTree, !previous.isEmpty else {
-            return EventStreamAXTree(mode: .fullTree, text: currentText)
-        }
-        if let diff = UIElementRenderDifference.lines(from: previous, to: current, includesUnchangedContext: false) {
-            return EventStreamAXTree(mode: .diffFromPrevious,
-                                     text: diff.joined(separator: "\n"))
+        if let previous = previousTree, !previous.isEmpty,
+           let diff = UIElementRenderDifference.lines(from: previous, to: current, includesUnchangedContext: false) {
+            return EventStreamAXTree(mode: .diffFromPrevious, renderedLines: diff)
         }
         // 预算超限：回退整树
-        return EventStreamAXTree(mode: .fullTree, text: currentText)
+        return EventStreamAXTree(mode: .fullTree, renderedLines: currentLines, text: currentText)
     }
 
     @discardableResult

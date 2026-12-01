@@ -26,9 +26,13 @@ public enum AXTextParser {
 
     /// 按模式解析为行序列。`mode` 决定是否接受前缀标记。
     public static func parse(_ text: String, mode: EventStreamAXTree.Mode) -> [AXTextLine] {
-        text.split(separator: "\n", omittingEmptySubsequences: false).map { rawLine in
+        rawLines(text).map { rawLine in
             parseLine(String(rawLine), mode: mode)
         }
+    }
+
+    static func rawLines(_ text: String) -> [Substring] {
+        text.split(omittingEmptySubsequences: false) { $0 == "\n" || $0 == "\r\n" }
     }
 
     static func parseLine(_ line: String, mode: EventStreamAXTree.Mode) -> AXTextLine {
@@ -54,6 +58,7 @@ public enum AXTextParser {
                 rest = rest[after...]
             }
         }
+        if mode == .diffFromPrevious, marker == nil { return .continuation(line) }
 
         // 缩进：TAB 个数即深度。
         var depth = 0

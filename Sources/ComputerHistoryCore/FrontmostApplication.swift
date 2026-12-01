@@ -3,16 +3,18 @@ import AppKit
 import ApplicationServices
 import Carbon
 
-// Retain the immutable AX proxy so the worker can read the captured window itself.
-struct AXWindowReference: @unchecked Sendable {
+// Retain the immutable AX proxy across observations; its pointer can change.
+struct AXElementReference: @unchecked Sendable, Equatable {
     let element: AXUIElement
 
     func matches(_ element: AXUIElement) -> Bool { CFEqual(self.element, element) }
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.matches(rhs.element) }
 }
 
 struct ObservedWindow: Sendable {
     var details: EventStreamWindow
-    var reference: AXWindowReference? = nil
+    var reference: AXElementReference? = nil
 
     var hasIdentity: Bool { details.windowID != nil || reference != nil }
 
@@ -211,13 +213,14 @@ public enum FrontmostApplication {
                 marked = range.location != kCFNotFound && range.length > 0
             }
         }
-        let observation = TextInputTracker.Observation(
+        var observation = TextInputTracker.Observation(
             value: value, caret: selection?.location,
             isEditableBuffer: value.map(AXTreeReader.isEditableBuffer) ?? false,
             focusIdentity: Int(truncatingIfNeeded: CFHash(el)),
             role: role, subrole: subrole,
             valueSettable: settableResult == .success ? settable.boolValue : nil,
             placeholder: placeholder, selectionLength: selection?.length, hasMarkedText: marked)
+        observation.focusReference = .init(element: el)
         let target: EventStreamAXElement? = observation.isEditableBuffer ? .init(
             role: role, subrole: subrole,
             title: attributes.readString(kAXTitleAttribute),

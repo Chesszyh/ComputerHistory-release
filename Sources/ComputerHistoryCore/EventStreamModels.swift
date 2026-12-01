@@ -156,11 +156,28 @@ public struct EventStreamAXTree: Codable, Sendable, Equatable {
     public var mode: Mode
     public var text: String
     public var source: String?
+    private(set) var continuationLineIndices: [Int]?
 
     public init(mode: Mode, text: String, source: String? = nil) {
         self.mode = mode
         self.text = text
         self.source = source
+    }
+
+    init(mode: Mode, renderedLines: [String], text: String? = nil, source: String? = nil) {
+        self.init(mode: mode, text: text ?? renderedLines.joined(separator: "\n"), source: source)
+        // The raw text stays readable even when a value contains a line that looks like a node.
+        var index = 0
+        var continuations: [Int] = []
+        for line in renderedLines {
+            index += 1
+            if line.utf8.contains(10) {
+                let end = index + AXTextParser.rawLines(line).count - 1
+                continuations.append(contentsOf: index..<end)
+                index = end
+            }
+        }
+        if !continuations.isEmpty { continuationLineIndices = continuations }
     }
 
     /// 反汇编确认只有两个 case（`tst w0, #0x1`）。

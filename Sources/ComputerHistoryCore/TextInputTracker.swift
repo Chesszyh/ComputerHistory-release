@@ -14,7 +14,12 @@ public final class TextInputTracker {
     private var lastChangeAt: Date?
 
     /// 上一次观察的焦点元素身份。用于识别同一应用内的控件切换。
-    private var lastFocusIdentity: Int?
+    private var lastFocus: Focus?
+
+    struct Focus: Equatable {
+        var hash: Int?
+        var reference: AXElementReference?
+    }
 
     public init(idleThreshold: TimeInterval = defaultIdleThreshold) {
         self.idleThreshold = idleThreshold
@@ -34,11 +39,10 @@ public final class TextInputTracker {
         /// 新增内容来自键盘，命令输出会被误记为输入。宁可不记也不记错。
         public var isEditableBuffer: Bool
 
-        /// 焦点元素的稳定身份，用于识别**同一应用内**的控件切换。
-        ///
-        /// 不能用对象指针：实测跨次查询一致率为 0/1417。用 `CFHash` 加出现序号，
-        /// 与树遍历所用的身份同一机制（实测跨帧一致率 1417/1417）。
+        /// 写入事件供排查的焦点哈希。哈希相等时，采集端还比较辅助功能对象身份。
         public var focusIdentity: Int?
+        var focusReference: AXElementReference?
+        var focus: Focus { Focus(hash: focusIdentity, reference: focusReference) }
         public var role: String?
         public var subrole: String?
         public var valueSettable: Bool?
@@ -148,7 +152,7 @@ public final class TextInputTracker {
 
     /// 输出独立编辑片段；不同位置的编辑保持各自的文本和顺序。
     public func observe(_ obs: Observation, at now: Date) -> [Fragment] {
-        if obs.focusIdentity != lastFocusIdentity {
+        if obs.focus != lastFocus {
             let out = flush()
             establish(obs, now: now)
             return out
@@ -268,7 +272,7 @@ public final class TextInputTracker {
     }
 
     private func establish(_ obs: Observation, now: Date) {
-        lastFocusIdentity = obs.focusIdentity
+        lastFocus = obs.focus
         lastValue = obs.isEditableBuffer && !obs.isPlaceholder ? obs.value : nil
         baselineValue = lastValue
         let count = lastValue?.count ?? 0
@@ -377,7 +381,7 @@ public final class TextInputTracker {
         lastValue = nil
         baselineValue = nil
         lastChangeAt = nil
-        lastFocusIdentity = nil
+        lastFocus = nil
         spans = []
         baselineSpans = []
         composing = false

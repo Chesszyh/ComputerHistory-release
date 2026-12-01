@@ -41,7 +41,7 @@ public enum AXTreeReader {
         return snapshot(windows: windows, maxNodes: maxNodes, maxDepth: maxDepth, access: access)
     }
 
-    static func snapshot(window: AXWindowReference, maxNodes: Int,
+    static func snapshot(window: AXElementReference, maxNodes: Int,
                          isAllowed: @escaping () -> Bool) -> [UIElementRender]? {
         snapshot(windows: [window.element], maxNodes: maxNodes, maxDepth: 40, access: .init(isAllowed: isAllowed))
     }

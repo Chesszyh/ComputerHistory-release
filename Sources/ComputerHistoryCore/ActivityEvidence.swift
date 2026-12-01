@@ -253,11 +253,20 @@ public enum ActivityEvidence {
             let text = buffer.trimmingCharacters(in: .whitespacesAndNewlines)
             if !text.isEmpty { result.append(MemoryWriter.truncate(text, limit)) }
         }
-        for raw in ax.text.split(separator: "\n", omittingEmptySubsequences: false) {
-            let line = AXTextParser.parseLine(String(raw), mode: ax.mode)
+        let continuations = Set(ax.continuationLineIndices ?? [])
+        for (index, raw) in AXTextParser.rawLines(ax.text).enumerated() {
+            let text = String(raw)
+            let line: AXTextLine = continuations.contains(index) ? .continuation(text)
+                : AXTextParser.parseLine(text, mode: ax.mode)
             switch line {
             case .element(_, _, nil, _, _):
                 if include, buffer.count < limit { buffer += " " + String(raw.prefix(limit - buffer.count)) }
+            case .element(nil, 0, let id, _, let detail) where ax.continuationLineIndices == nil
+                && ax.mode == .fullTree && ax.source == nil && id != 0 && detail != nil && !raw.contains(": ")
+                && (buffer.hasPrefix("Value: ") || buffer.hasPrefix("Title: ")):
+                // Legacy AX snapshots normally have one window root. A bare numbered line
+                // inside its value is more likely a list item than another window.
+                if buffer.count < limit { buffer += " " + String(raw.prefix(limit - buffer.count)) }
             case .element(let marker, _, _, _, let detail):
                 appendNode()
                 include = ax.mode == .fullTree || marker == "+" || (includeChanges && marker == "~")
