@@ -1,0 +1,41 @@
+Sources/computer-history-menubar/StatusPanel.swift
+  s_b307e20ff0f130::t_5321a4692b972e 66,73-93,95-100,121-158,210-211,220,224-225,231,257,472,857,2102
+Sources/computer-history-menubar/PermissionSetupPane.swift
+  s_b307e20ff0f130::t_cac36615bd1137 17-19
+Sources/ComputerHistoryCore/ModelGroups.swift
+  s_b307e20ff0f130::t_900c15d77235d5 314-328,332-333
+scripts/test-menubar-reports.swift
+  s_b307e20ff0f130::t_8bfc3a0259cfb5 77-85
+Sources/computer-history-menubar/StatusModel.swift
+  s_b307e20ff0f130::t_8bfc3a0259cfb5 18-19,942-944
+  s_b307e20ff0f130::t_cac36615bd1137 34-45,54-55,298-302,304-308,315,585,591,599,607
+  s_b307e20ff0f130::t_44783f66985009 7-14,16-17,20-25,28-33,457-458,518,933,938,1130,1166,1241
+  s_b307e20ff0f130::t_f1e7dfa91be68c 15,26-27,1185,1198
+  s_b307e20ff0f130::t_900c15d77235d5 113,1082-1090,1092-1101,1105
+scripts/test-menubar-panel.swift
+  s_b307e20ff0f130::t_8bfc3a0259cfb5 66-70
+scripts/test-accessibility-timeout.swift
+  s_b307e20ff0f130::t_cac36615bd1137 81
+scripts/test-menubar-settings.swift
+  s_b307e20ff0f130::t_8bfc3a0259cfb5 165-189,438,442-444
+  s_b307e20ff0f130::t_e81be41da68881 110-111
+Sources/computer-history-menubar/SettingsPane.swift
+  s_b307e20ff0f130::t_900c15d77235d5 320-323,394,584-586,596-602
+  s_b307e20ff0f130::t_d3d2bfd31d2c55 231-237,239-252,254-255,257-259,263-264,402-403
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e58b4797bdd2b72439bf5a6cb9639223664aef05",
+  "prompts": {},
+  "sessions": {
+    "s_b307e20ff0f130": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23125-9e38-7520-ae2c-17b5c9602fbd",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Chesszyh <chesszyh987@gmail.com>"
+    }
+  }
+}
