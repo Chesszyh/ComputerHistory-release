@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 - 2026-12-05
+
+- Reorganized the menu bar main panel so the timeline starts at the top with sticky day headers, moving runtime metrics, pending summary backlog status, and quick toggles into a status pill popover, with a clearer footer ("Reports / Usage / Select" plus a "More" menu).
+- Added an actionable attention banner when background collection is stopped, input listening fails, collection stalls, or model requests fail, with direct actions to start recording, open permissions, view logs, or inspect usage.
+- Kept single-click instant copy on timeline rows without double-click delay, added range selection in multi-select mode ("Select to here" on hover/context menu or Shift+click), moved summary deletion to the bottom of details, and added an inline undo bar.
+- Moved settings into a standalone window (`⌘,`) with a grouped sidebar ("Recording / Summary / General") and unsaved-change indicators and switch confirmation; updated embedded permissions to hide the unused Done button and show semantic status icons.
+- Fixed weekly report navigation to step by week and show the week range, formatted the report date picker with zero-padded dates (`yyyy MM dd`) and a graphical calendar popover, consolidated report exports and AI material into a "More" menu, pinned usage filters, and unified task labels and typography tokens.
+
 ## 0.5.1 - 2026-12-01
 
 - Keep text edits associated with the correct focused control and preserve numbered lines in multiline accessibility text used for summaries.
