@@ -114,6 +114,7 @@ struct ReportsPane: View {
                 if model.reportGenerating {
                     Button("停止生成") { model.cancelReportGeneration() }
                         .accessibilityIdentifier("report-cancel")
+                    ProgressView().controlSize(.small)
                 } else if model.reportBusy {
                     ProgressView().controlSize(.small)
                 } else {
