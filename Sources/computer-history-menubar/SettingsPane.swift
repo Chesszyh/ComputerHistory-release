@@ -90,7 +90,7 @@ struct SettingsWindowView: View {
                             } label: {
                                 HStack(spacing: 8) {
                                     Image(systemName: entry.icon)
-                                        .font(.system(size: 11, weight: .medium))
+                                        .font(DesignTokens.Typography.footnoteMedium)
                                         .frame(width: 15)
                                     Text(entry.label)
                                         .font(DesignTokens.Typography.footnoteMedium)
@@ -209,7 +209,7 @@ struct SettingsTabContent: View {
             Text(model.timelineMode.explanation)
                 .font(DesignTokens.Typography.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Text("时间线按来源起点排列，起点相同的活动可展开查看。")
-                .font(DesignTokens.Typography.caption).foregroundStyle(.tertiary)
+                .font(DesignTokens.Typography.caption).foregroundStyle(.secondary)
             feedback(error: model.timelineSettingsError, message: model.timelineSettingsMessage)
             if model.showsTimelineRecalculation {
                 VStack(alignment: .leading, spacing: 8) {
@@ -339,8 +339,8 @@ struct SettingsTabContent: View {
                         Toggle("启用每日备份", isOn: $model.backupEnabled).accessibilityIdentifier("backup-enabled")
                         SettingsField("私有仓库", text: $model.backupRepository, placeholder: "owner/repository", id: "backup-repository")
                         Text("使用已登录的 GitHub CLI（gh），备份整理后的活动文本和正式报告。")
-                            .font(.system(size: 10)).foregroundStyle(.secondary)
-                        Text(model.backupMessage).font(.system(size: 10)).foregroundStyle(.secondary).textSelection(.enabled)
+                            .font(DesignTokens.Typography.caption).foregroundStyle(.secondary)
+                        Text(model.backupMessage).font(DesignTokens.Typography.caption).foregroundStyle(.secondary).textSelection(.enabled)
                         Button("立即备份") { model.runReportCommand(["backup"], message: "备份完成，已核对远端提交") }
                             .disabled(!model.effectiveBackupEnabled || model.reportBusy)
                     }
@@ -387,7 +387,7 @@ struct SettingsTabContent: View {
                     .textFieldStyle(.roundedBorder).accessibilityIdentifier("model-key")
                 Text(!endpoint.apiKey.isEmpty ? "保存后使用新密钥" :
                     (endpoint.removesAPIKey ? "保存后移除已存密钥" : model.apiKeyStatus(for: endpoint)))
-                    .font(.system(size: 10)).foregroundStyle(.secondary)
+                    .font(DesignTokens.Typography.caption).foregroundStyle(.secondary)
                 if endpoint.hasStoredAPIKey {
                     Button(endpoint.removesAPIKey ? "取消移除" : "移除已保存的密钥") {
                         if let index = endpointIndex() { model.modelEndpoints[index].removesAPIKey.toggle() }
@@ -396,7 +396,7 @@ struct SettingsTabContent: View {
             }
             fetchModelsButton(endpoint)
             if let message = endpoint.catalogMessage {
-                Text(message).font(.system(size: 10)).foregroundStyle(.secondary)
+                Text(message).font(DesignTokens.Typography.caption).foregroundStyle(.secondary)
             }
         }
     }
@@ -421,19 +421,19 @@ struct SettingsTabContent: View {
                 let available = availableModels.map { entry in (entry.id, entry.name.map { $0 + " · " + entry.id } ?? entry.id) }
                 let choices = availableModels.contains { $0.id == current } ? available : [(current, current.isEmpty ? "请选择模型" : current + "（当前配置）")] + available
                 SettingsPicker("模型名称", selection: $model.modelGroups[index].settings.model, choices: choices)
-                Button("手动填写模型") { model.modelGroups[index].manualModel = true }.font(.system(size: 10))
+                Button("手动填写模型") { model.modelGroups[index].manualModel = true }.font(DesignTokens.Typography.caption)
             } else {
                 SettingsField("模型名称", text: $model.modelGroups[index].settings.model, placeholder: "deepseek-flash", id: "model-name")
                 if let endpoint, !model.modelGroups[index].manualModel {
                     fetchModelsButton(endpoint)
                     if let message = endpoint.catalogMessage {
-                        Text(message).font(.system(size: 10)).foregroundStyle(.secondary)
+                        Text(message).font(DesignTokens.Typography.caption).foregroundStyle(.secondary)
                     }
                 }
             }
             requestStylePicker($model.modelGroups[index].settings.requestStyle)
             Text("参数格式不决定是否推理，需按服务接口选择。")
-                .font(.system(size: 10)).foregroundStyle(.tertiary)
+                .font(DesignTokens.Typography.caption).foregroundStyle(.secondary)
             reasoningEditor(index, availableModels: availableModels)
             SettingsField("输出额度（token）", text: $model.modelGroups[index].settings.outputTokenBudget, placeholder: String(ModelSettings.defaultOutputTokenBudget), id: "model-output-budget")
             Toggle("发送完整活动材料", isOn: $model.modelGroups[index].settings.fullInput)
@@ -442,7 +442,7 @@ struct SettingsTabContent: View {
                 Toggle("估算模型费用", isOn: $model.modelGroups[index].settings.hasPricing)
                 if model.modelGroups[index].settings.hasPricing { PricingFields(draft: $model.modelGroups[index].settings.pricing) }
             }
-        }.font(.system(size: 11))
+        }.font(DesignTokens.Typography.footnote)
     }
 
     private var taskTemplates: some View {
@@ -595,11 +595,11 @@ struct SettingsTabContent: View {
                             Text("记录所有应用，排除名单除外").tag(ObservationPolicy.DefaultBehavior.observe)
                             Text("只记录指定应用").tag(ObservationPolicy.DefaultBehavior.doNotObserve)
                         }
-                        .font(.system(size: 11))
+                        .font(DesignTokens.Typography.footnote)
                         SettingsDisclosure("不记录的应用") { ApplicationListEditor(apps: $model.collectorDraft.blockedApplications) }
                         SettingsDisclosure("指定记录的应用") { ApplicationListEditor(apps: $model.collectorDraft.allowedApplications) }
                         Text("排除名单优先；只记录指定应用时，请添加需要记录的应用。")
-                            .font(.system(size: 10)).foregroundStyle(.tertiary)
+                            .font(DesignTokens.Typography.caption).foregroundStyle(.secondary)
                     }
 
                     SettingsDisclosure("网站范围") {
@@ -607,14 +607,14 @@ struct SettingsTabContent: View {
                             Text("记录所有网站，排除名单除外").tag(ObservationPolicy.DefaultBehavior.observe)
                             Text("只记录指定网站").tag(ObservationPolicy.DefaultBehavior.doNotObserve)
                         }
-                        .font(.system(size: 11))
+                        .font(DesignTokens.Typography.footnote)
                         DomainField("不记录的网站", text: $model.collectorDraft.blockedDomains)
                         DomainField("指定记录的网站", text: $model.collectorDraft.allowedDomains)
                     }
 
                     SettingsDisclosure("窗口文字识别") {
                         Text("为读不到正文的应用补充本地文字识别，需要屏幕录制权限。")
-                            .font(.system(size: 10)).foregroundStyle(.tertiary)
+                            .font(DesignTokens.Typography.caption).foregroundStyle(.secondary)
                         ApplicationListEditor(apps: $model.collectorDraft.windowTextApplications,
                             disabledApps: $model.collectorDraft.windowTextDisabledApplications)
                     }
@@ -623,7 +623,7 @@ struct SettingsTabContent: View {
                         Toggle("接入本机 ActivityWatch", isOn: $model.collectorDraft.activityWatchEnabled)
                             .accessibilityIdentifier("activitywatch-enabled")
                         Text("补充当前应用、网址与空闲状态；连接 127.0.0.1:5600，不导入旧记录。")
-                            .font(.system(size: 10)).foregroundStyle(.tertiary)
+                            .font(DesignTokens.Typography.caption).foregroundStyle(.secondary)
                     }
 
                     SettingsCard("原始记录保留") {
@@ -631,14 +631,14 @@ struct SettingsTabContent: View {
                         SettingsField("保留天数", text: $model.collectorDraft.maxAgeDays, placeholder: "0 表示不按天数清理", id: "collector-days")
                         SettingsField("未总结记录保留天数", text: $model.collectorDraft.unsummarizedDays, placeholder: "例如 7", id: "collector-unsummarized")
                         Text("新限制在下次清理时使用；不清理已经生成的总结。")
-                            .font(.system(size: 10)).foregroundStyle(.tertiary)
+                            .font(DesignTokens.Typography.caption).foregroundStyle(.secondary)
                     }
 
                     SettingsDisclosure("高级选项") {
                         SettingsField("每次最多读取的界面节点数", text: $model.collectorDraft.maxNodes, placeholder: "例如 4000", id: "collector-nodes")
                         SettingsField("日志容量（MB）", text: $model.collectorDraft.maxLogMB, placeholder: "例如 8", id: "collector-log")
                         Text("日志容量在监督进程下次启动时应用。")
-                            .font(.system(size: 10)).foregroundStyle(.tertiary)
+                            .font(DesignTokens.Typography.caption).foregroundStyle(.secondary)
                         DomainField("强制排除的网站", text: $model.collectorDraft.forcedBlockedDomains)
                         advancedFile("config.json")
                     }
@@ -659,7 +659,7 @@ struct SettingsTabContent: View {
                             .foregroundStyle(.orange)
                     } else {
                         Text("运行中的采集器会自动应用新设置。")
-                            .font(.system(size: 10)).foregroundStyle(.secondary)
+                            .font(DesignTokens.Typography.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button("保存 (⌘S)") { model.saveCollectorConfiguration() }
@@ -689,7 +689,7 @@ struct SettingsTabContent: View {
                         }
                     }
                     if let value = effort.default_level { Text("服务默认：" + value).foregroundStyle(.secondary) }
-                }.font(.system(size: 10))
+                }.font(DesignTokens.Typography.caption)
             }
         }
     }
@@ -707,12 +707,12 @@ struct SettingsTabContent: View {
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
         }
-        .font(.system(size: 10))
+        .font(DesignTokens.Typography.caption)
     }
 
     @ViewBuilder private func feedback(error: String?, message: String?) -> some View {
-        if let error { Text(error).font(.system(size: 10)).foregroundStyle(.red).textSelection(.enabled) }
-        if let message { Text(message).font(.system(size: 10)).foregroundStyle(.secondary) }
+        if let error { Text(error).font(DesignTokens.Typography.caption).foregroundStyle(.red).textSelection(.enabled) }
+        if let message { Text(message).font(DesignTokens.Typography.caption).foregroundStyle(.secondary) }
     }
 }
 
@@ -749,7 +749,7 @@ private struct PricingFields: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("单价按每百万 token 填写；token 是模型计费的文本单位。")
-                .font(.system(size: 10)).foregroundStyle(.tertiary)
+                .font(DesignTokens.Typography.caption).foregroundStyle(.secondary)
             SettingsField("币种", text: $draft.currency, placeholder: "CNY 或 USD", id: "pricing-currency")
             SettingsField("输入单价", text: $draft.input, placeholder: "0", id: "pricing-input")
             SettingsField("缓存输入单价", text: $draft.cachedInput, placeholder: "0", id: "pricing-cache")
@@ -764,9 +764,9 @@ private struct DomainField: View {
     init(_ title: String, text: Binding<String>) { self.title = title; _text = text }
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+            Text(title).font(DesignTokens.Typography.footnoteMedium).foregroundStyle(.secondary)
             TextEditor(text: $text)
-                .font(.system(size: 11, design: .monospaced))
+                .font(DesignTokens.Typography.monoBody)
                 .frame(height: 60)
                 .padding(2)
                 .background(Color.primary.opacity(0.02))
@@ -777,7 +777,7 @@ private struct DomainField: View {
                 )
                 .accessibilityLabel(title)
             Text("每行一个域名，例如 example.com；同时适用于子域名。")
-                .font(.system(size: 10)).foregroundStyle(.tertiary)
+                .font(DesignTokens.Typography.caption).foregroundStyle(.secondary)
         }
     }
 }
@@ -789,7 +789,7 @@ struct ApplicationListEditor: View {
         VStack(alignment: .leading, spacing: 6) {
             if apps.isEmpty {
                 Text("尚未添加应用")
-                    .font(.system(size: 10))
+                    .font(DesignTokens.Typography.caption)
                     .foregroundStyle(.tertiary)
                     .padding(.vertical, 2)
             }
@@ -821,7 +821,7 @@ struct ApplicationListEditor: View {
                         disabledApps?.wrappedValue.removeAll { $0 == id }
                     } label: {
                         Image(systemName: "minus.circle.fill")
-                            .font(.system(size: 11))
+                            .font(DesignTokens.Typography.footnote)
                             .foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
@@ -849,9 +849,9 @@ struct ApplicationListEditor: View {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "plus.circle")
-                        .font(.system(size: 10))
+                        .font(DesignTokens.Typography.caption)
                     Text("添加应用…")
-                        .font(.system(size: 11))
+                        .font(DesignTokens.Typography.footnote)
                 }
             }
             .buttonStyle(.plain)

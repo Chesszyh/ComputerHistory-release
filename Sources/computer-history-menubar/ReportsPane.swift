@@ -37,7 +37,7 @@ struct ReportsPane: View {
             trailing: {
                 Button { model.loadReports() } label: {
                     Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(DesignTokens.Typography.footnoteMedium)
                         .foregroundStyle(.secondary)
                         .frame(width: 24, height: 24)
                         .background(
@@ -59,7 +59,7 @@ struct ReportsPane: View {
                 HStack(spacing: 3) {
                     Button { shiftPeriod(-1) } label: {
                         Image(systemName: "chevron.left")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(DesignTokens.Typography.captionSemibold)
                             .foregroundStyle(.secondary)
                             .frame(width: 20, height: 20)
                             .background(
@@ -76,7 +76,7 @@ struct ReportsPane: View {
 
                     Button { shiftPeriod(1) } label: {
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(DesignTokens.Typography.captionSemibold)
                             .foregroundStyle(canStepForward ? .secondary : .tertiary)
                             .frame(width: 20, height: 20)
                             .background(

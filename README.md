@@ -78,7 +78,7 @@ python3 scripts/test-process-control.py "$bin_dir/computer-history"
 
 可安装 [跨 Agent 历史查询 Skill](docs/agent-skill.md)，在其他项目的 Coding Agent 中按需检索本机摘要与原始证据。
 
-历史活动支持[固定十分钟或连续任务两种模式](docs/collector.md#时间线模式编辑与复制)，保存后可选择重算范围；摘要单击复制、双击编辑；连续模式支持任务关联和片段归属纠错，底栏可多选后复制。滚动到底部时自动加载更早记录。锁屏和长时间无操作分别记录离开原因；具体判定和存储见[采集行为](docs/collector.md#采集行为与局限)。
+历史活动支持[固定十分钟或连续任务两种模式](docs/collector.md#时间线模式编辑与复制)，保存后可选择重算范围；摘要单击立即复制，可通过悬停按钮、右键菜单或展开详情进入编辑；连续模式支持任务关联和片段归属纠错，底栏多选支持「选到这里」或 Shift+单击快速选中连续范围后复制。滚动到底部时自动加载更早记录，日期标题自动吸顶。锁屏和长时间无操作分别记录离开原因；具体判定和存储见[采集行为](docs/collector.md#采集行为与局限)。
 
 ```bash
 # 不联网：为已封口的段生成事实摘要
@@ -94,9 +94,9 @@ python3 scripts/test-process-control.py "$bin_dir/computer-history"
 "$bin_dir/computer-history" verify
 ```
 
-菜单栏“日报、周报与导出”可生成、查看、复制报告，或复制给其他 AI 的活动材料，并导出 Markdown／TXT。监督进程自动补齐已结束时段的日报、周报。可选的 GitHub 私有备份默认关闭，在“设置 → 总结提示词与配置 → 备份”设置仓库，并可直接用设置区开关启停。详细行为与命令见[报告、导出与备份](docs/collector.md#报告导出与备份)。
+菜单栏底栏「报告」可生成、查看、复制报告，或从「更多」菜单复制给其他 AI 的活动材料并导出 Markdown／TXT。监督进程自动补齐已结束时段的日报、周报。可选的 GitHub 私有备份默认关闭，在设置窗口（底栏「更多 → 设置…」，快捷键 `⌘,`）的「启动与备份」中配置仓库。详细行为与命令见[报告、导出与备份](docs/collector.md#报告导出与备份)。
 
-在菜单栏打开“设置 → 总结提示词与配置 → 模型”。先在「模型」添加端点和模型，再切到「分配」。想让所有总结共用同一对主备模型，选「统一模型」。需要给活动归属、日报等任务分配不同模型，选「按任务分配」并保存模板。配置步骤见[选择模型和任务模板](docs/collector.md#选择模型和任务模板)。
+打开设置窗口（`⌘,`），先在「模型与端点」添加端点和模型，再切到「任务分配」。想让所有总结共用同一对主备模型，选「统一模型」。需要给活动归属、日报等任务分配不同模型，选「按任务分配」并保存模板。配置步骤见[选择模型和任务模板](docs/collector.md#选择模型和任务模板)。
 
 命令行可以通过数据目录中的 [`model.json`](docs/collector.md#modeljson-配置示例)配置模型。未配置服务时，也可用 `DEEPSEEK_API_KEY` 接入，并通过 `DEEPSEEK_MODEL` 与 `DEEPSEEK_BASE_URL` 指定模型和地址。默认值见 [DeepSeekClient.swift](Sources/ComputerHistoryCore/DeepSeekClient.swift) 的 `defaultModel` 和 `defaultBaseURL`。
 

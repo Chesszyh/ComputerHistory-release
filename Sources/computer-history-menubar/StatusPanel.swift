@@ -147,7 +147,7 @@ struct StatusPanel: View {
                     model.setRecording(!model.control.recording)
                 } label: {
                     Image(systemName: model.control.recording ? "pause.fill" : "play.fill")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(DesignTokens.Typography.captionSemibold)
                         .foregroundStyle(model.control.recording ? .secondary : Color.accentColor)
                         .frame(width: 22, height: 22)
                         .background(
@@ -315,7 +315,7 @@ private struct FooterActionButton: View {
         Button(action: action) {
             HStack(spacing: 4) {
                 Image(systemName: icon)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(DesignTokens.Typography.footnoteMedium)
                 Text(title)
                     .font(DesignTokens.Typography.footnoteMedium)
             }
@@ -353,7 +353,7 @@ struct RuntimeStatusPopover: View {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm6) {
                 HStack(spacing: DesignTokens.Spacing.sm6) {
                     Image(systemName: model.hasPendingBacklog ? "tray.full.fill" : "checkmark.circle.fill")
-                        .font(.system(size: 11))
+                        .font(DesignTokens.Typography.footnote)
                         .foregroundStyle(model.hasPendingBacklog ? Color.orange : Color.green)
                     Text(backlogSummaryText)
                         .font(DesignTokens.Typography.footnoteMedium)
@@ -570,10 +570,10 @@ struct RuntimeMetricsGrid: View {
 
             HStack(spacing: 6) {
                 Image(systemName: "folder")
-                    .font(.system(size: 9))
+                    .font(DesignTokens.Typography.caption)
                     .foregroundStyle(.tertiary)
                 Text(status.rootDirectory.path)
-                    .font(.system(size: 9, design: .monospaced))
+                    .font(DesignTokens.Typography.monoSub)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -586,9 +586,9 @@ struct RuntimeMetricsGrid: View {
             if model.isStalled {
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 10))
+                        .font(DesignTokens.Typography.caption)
                     Text("超过两个段周期未写入，可能卡住或缺少权限")
-                        .font(.system(size: 10))
+                        .font(DesignTokens.Typography.caption)
                 }
                 .foregroundStyle(.orange)
                 .padding(.horizontal, 8)
@@ -610,14 +610,14 @@ struct MetricCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-                .font(.system(size: 9, weight: .medium))
+                .font(DesignTokens.Typography.captionMedium)
                 .foregroundStyle(.tertiary)
             Text(value)
                 .font(.system(size: 12, weight: .semibold, design: .rounded))
                 .foregroundStyle(.primary)
                 .lineLimit(1)
             Text(subvalue)
-                .font(.system(size: 9))
+                .font(DesignTokens.Typography.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
@@ -712,7 +712,7 @@ private struct TimelineHeading: View {
                         .accessibilityIdentifier("undo-delete-summary")
                     Button { model.dismissDeletionUndo() } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 9, weight: .semibold))
+                            .font(DesignTokens.Typography.captionSemibold)
                             .foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
@@ -910,7 +910,7 @@ struct TimelineRow: View {
                     HStack(spacing: DesignTokens.Spacing.sm6) {
                         if item.isAway {
                             Image(systemName: awayIcon)
-                                .font(.system(size: 11))
+                                .font(DesignTokens.Typography.footnote)
                                 .foregroundStyle(DesignTokens.Colors.subtleText)
                         }
                         Text(item.title)
@@ -980,7 +980,7 @@ struct TimelineRow: View {
                     Button(action: toggleOverview) {
                         Image(systemName: model.isExpanded(item.id)
                               ? "ellipsis.circle.fill" : "ellipsis.circle")
-                            .font(.system(size: 12))
+                            .font(DesignTokens.Typography.body)
                             .foregroundStyle(model.isExpanded(item.id)
                                              ? AnyShapeStyle(Color.accentColor)
                                              : AnyShapeStyle(.secondary))
@@ -1047,7 +1047,7 @@ struct TimelineRow: View {
                             model.copySummary(of: item)
                         } label: {
                             Image(systemName: "doc.on.doc")
-                                .font(.system(size: 10, weight: .medium))
+                                .font(DesignTokens.Typography.captionMedium)
                                 .foregroundStyle(.secondary)
                                 .frame(width: 20, height: 20)
                                 .background(
@@ -1064,7 +1064,7 @@ struct TimelineRow: View {
                                 model.editSummary(item)
                             } label: {
                                 Image(systemName: "pencil")
-                                    .font(.system(size: 10, weight: .medium))
+                                    .font(DesignTokens.Typography.captionMedium)
                                     .foregroundStyle(.secondary)
                                     .frame(width: 20, height: 20)
                                     .background(
@@ -1142,7 +1142,7 @@ struct FoldedActivities: View {
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 6) {
                         Text(child.title)
-                            .font(.system(size: 11, weight: .medium))
+                            .font(DesignTokens.Typography.footnoteMedium)
                             .onTapGesture {
                                 if model.isSelectingSummaries { model.selectSummary(child) }
                                 else { model.copySummary(of: child) }
@@ -1154,7 +1154,7 @@ struct FoldedActivities: View {
                     }
                     if !child.summary.isEmpty {
                         Text(child.summary)
-                            .font(.system(size: 11))
+                            .font(DesignTokens.Typography.footnote)
                             .foregroundStyle(.secondary)
                             .contentShape(Rectangle())
                             .onTapGesture {
@@ -1170,7 +1170,7 @@ struct FoldedActivities: View {
                         Button("复制") { model.copySummary(of: child) }
                         if model.canEditSummary(child) { Button("编辑摘要") { model.editSummary(child) } }
                     }
-                    .font(.system(size: 10))
+                    .font(DesignTokens.Typography.caption)
                     .buttonStyle(.plain)
                     .foregroundStyle(Color.accentColor)
 
@@ -1214,11 +1214,11 @@ struct SummaryDetails: View {
             if !item.summary.isEmpty {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("完整摘要")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(DesignTokens.Typography.captionSemibold)
                         .foregroundStyle(.tertiary)
                     // 摘要已在上方按三行截断，这里给全文。
                     Text(item.summary)
-                        .font(.system(size: 11))
+                        .font(DesignTokens.Typography.footnote)
                         .foregroundStyle(.secondary)
                         .lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1227,34 +1227,34 @@ struct SummaryDetails: View {
             }
 
             if item.taskID != nil {
-                Button("编辑任务名称") { model.editTaskTitle(item) }.font(.system(size: 10))
+                Button("编辑任务名称") { model.editTaskTitle(item) }.font(DesignTokens.Typography.caption)
             }
             let related = model.relatedSummaries(item)
             if !related.isEmpty {
                 DisclosureGroup(item.taskTitle.map { "\($0) · 其他时段（\(related.count)）" } ?? "同一任务的其他时段（\(related.count)）") {
                     ForEach(related) { other in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(other.timestamp, style: .time).font(.system(size: 10, design: .monospaced))
-                            Text(other.title).font(.system(size: 11, weight: .medium))
-                            Text(other.summary).font(.system(size: 11)).textSelection(.enabled)
+                            Text(other.timestamp, style: .time).font(DesignTokens.Typography.monoCaption)
+                            Text(other.title).font(DesignTokens.Typography.footnoteMedium)
+                            Text(other.summary).font(DesignTokens.Typography.footnote).textSelection(.enabled)
                             Button("查看原内容") { model.openDetail(for: other) }
                         }.padding(.vertical, 4)
                     }
-                }.font(.system(size: 10)).accessibilityIdentifier("related-activities")
+                }.font(DesignTokens.Typography.caption).accessibilityIdentifier("related-activities")
             }
 
             if !sourceDetails.isEmpty {
                 VStack(alignment: .leading, spacing: 7) {
                     Text("原活动内容")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(DesignTokens.Typography.captionSemibold)
                         .foregroundStyle(.tertiary)
                     ForEach(sourceDetails) { source in
                         VStack(alignment: .leading, spacing: 3) {
                             Text(source.time)
-                                .font(.system(size: 10, design: .monospaced))
+                                .font(DesignTokens.Typography.monoCaption)
                                 .foregroundStyle(.tertiary)
                             Text(source.text)
-                                .font(.system(size: 11))
+                                .font(DesignTokens.Typography.footnote)
                                 .foregroundStyle(.secondary)
                                 .lineSpacing(2)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -1276,8 +1276,8 @@ struct SummaryDetails: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "list.bullet.rectangle")
-                            .font(.system(size: 10))
-                        Text("逐应用明细").font(.system(size: 10, weight: .medium))
+                            .font(DesignTokens.Typography.caption)
+                        Text("逐应用明细").font(DesignTokens.Typography.captionMedium)
                         Image(systemName: "chevron.right").font(.system(size: 8))
                     }
                     .foregroundStyle(Color.accentColor)
@@ -1290,7 +1290,7 @@ struct SummaryDetails: View {
             if !item.memoryFiles.isEmpty {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("来源")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(DesignTokens.Typography.captionSemibold)
                         .foregroundStyle(.tertiary)
                     ForEach(item.memoryFiles, id: \.self) { url in
                         // 直接点击打开，省去先去侧栏再找文件的步骤。
@@ -1299,9 +1299,9 @@ struct SummaryDetails: View {
                         } label: {
                             HStack(spacing: 4) {
                                 Image(systemName: "doc.text")
-                                    .font(.system(size: 9))
+                                    .font(DesignTokens.Typography.caption)
                                 Text(url.lastPathComponent)
-                                    .font(.system(size: 10, design: .monospaced))
+                                    .font(DesignTokens.Typography.monoCaption)
                                     .lineLimit(1)
                                     .truncationMode(.middle)
                             }
@@ -1322,7 +1322,7 @@ struct SummaryDetails: View {
                 model.deleteTimelineItem(item)
             } label: {
                 Label("删除总结", systemImage: "trash")
-                    .font(.system(size: 10))
+                    .font(DesignTokens.Typography.caption)
                     .foregroundStyle(.red.opacity(0.85))
             }
             .buttonStyle(.plain)
@@ -1378,7 +1378,7 @@ struct IncidentalActivities: View {
                         Image(systemName: expanded ? "chevron.down" : "chevron.right")
                         Text("期间的其他活动（\(count) 项）")
                     }
-                    .font(.system(size: 10))
+                    .font(DesignTokens.Typography.caption)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                 }
@@ -1387,8 +1387,8 @@ struct IncidentalActivities: View {
             if !collapsible || expanded {
                 ForEach(details) { source in
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(source.time).font(.system(size: 10, design: .monospaced)).foregroundStyle(.tertiary)
-                        Text(source.text).font(.system(size: 11)).foregroundStyle(.secondary)
+                        Text(source.time).font(DesignTokens.Typography.monoCaption).foregroundStyle(.tertiary)
+                        Text(source.text).font(DesignTokens.Typography.footnote).foregroundStyle(.secondary)
                             .lineSpacing(2).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                     }
                 }
@@ -1410,11 +1410,11 @@ struct DetailLine: View {
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             Text(label)
-                .font(.system(size: 10))
+                .font(DesignTokens.Typography.caption)
                 .foregroundStyle(.tertiary)
                 .frame(width: 32, alignment: .leading)
             Text(value)
-                .font(.system(size: 11))
+                .font(DesignTokens.Typography.footnote)
                 .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
@@ -1539,11 +1539,11 @@ struct DetailPane: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(content.title)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(DesignTokens.Typography.bodySemibold)
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Text(timeLabel)
-                    .font(.system(size: 10, design: .monospaced))
+                    .font(DesignTokens.Typography.monoCaption)
                     .foregroundStyle(.secondary)
             }
 
@@ -1562,9 +1562,9 @@ struct DetailPane: View {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: model.copiedDetail ? "checkmark" : "doc.on.doc")
-                        .font(.system(size: 10))
+                        .font(DesignTokens.Typography.caption)
                     Text(model.copiedDetail ? "已复制" : "复制全文")
-                        .font(.system(size: 11))
+                        .font(DesignTokens.Typography.footnote)
                 }
             }
             .buttonStyle(.plain)
@@ -1576,9 +1576,9 @@ struct DetailPane: View {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "folder")
-                        .font(.system(size: 10))
+                        .font(DesignTokens.Typography.caption)
                     Text("在访达中显示")
-                        .font(.system(size: 11))
+                        .font(DesignTokens.Typography.footnote)
                 }
             }
             .buttonStyle(.plain)
@@ -1590,9 +1590,9 @@ struct DetailPane: View {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "arrow.up.forward.app")
-                        .font(.system(size: 10))
+                        .font(DesignTokens.Typography.caption)
                     Text("外部打开")
-                        .font(.system(size: 11))
+                        .font(DesignTokens.Typography.footnote)
                 }
             }
             .buttonStyle(.plain)
@@ -1621,7 +1621,7 @@ struct DetailPane: View {
             if content.files.count > 1 {
                 HStack(spacing: 6) {
                     Text(file.title)
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(DesignTokens.Typography.footnoteSemibold)
                         .lineLimit(1)
                     GranularityTag(granularity: file.granularity)
                     Spacer(minLength: 0)
@@ -1630,7 +1630,7 @@ struct DetailPane: View {
 
             if file.sections.isEmpty {
                 Text("这份记忆没有分节内容。")
-                    .font(.system(size: 11))
+                    .font(DesignTokens.Typography.footnote)
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(Array(file.sections.enumerated()), id: \.offset) { _, section in
@@ -1647,7 +1647,7 @@ struct GranularityTag: View {
 
     var body: some View {
         Text(granularity)
-            .font(.system(size: 9, weight: .semibold))
+            .font(DesignTokens.Typography.captionSemibold)
             .padding(.horizontal, 4)
             .padding(.vertical, 1)
             .background(Color.primary.opacity(0.08))
@@ -1664,7 +1664,7 @@ struct SectionBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(heading)
-                .font(.system(size: 11, weight: .semibold))
+                .font(DesignTokens.Typography.footnoteSemibold)
                 .foregroundStyle(.primary)
 
             // 记忆正文由模型生成，形态受控：`- ` 列表项与普通段落两类。
@@ -1677,7 +1677,7 @@ struct SectionBlock: View {
                     if line.hasPrefix("- ") {
                         HStack(alignment: .top, spacing: 6) {
                             Text("•")
-                                .font(.system(size: 11))
+                                .font(DesignTokens.Typography.footnote)
                                 .foregroundStyle(.tertiary)
                             inlineText(String(line.dropFirst(2)))
                         }
@@ -1705,9 +1705,9 @@ struct SectionBlock: View {
         if let attributed = try? AttributedString(
             markdown: raw,
             options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) {
-            return Text(attributed).font(.system(size: 11))
+            return Text(attributed).font(DesignTokens.Typography.footnote)
         }
-        return Text(raw).font(.system(size: 11))
+        return Text(raw).font(DesignTokens.Typography.footnote)
     }
 }
 
@@ -1723,10 +1723,10 @@ struct ToggleRow: View {
         HStack(alignment: .center, spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
-                    .font(.system(size: 11))
+                    .font(DesignTokens.Typography.footnote)
                     .foregroundStyle(.primary)
                 Text(subtitle)
-                    .font(.system(size: 10))
+                    .font(DesignTokens.Typography.caption)
                     .foregroundStyle(.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1759,7 +1759,7 @@ struct ModelUsagePane: View {
                     if let detail = model.requestDetail { model.openRequest(detail) }
                 } label: {
                     Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(DesignTokens.Typography.footnoteMedium)
                         .foregroundStyle(.secondary)
                         .frame(width: 26, height: 26)
                         .background(
@@ -1873,7 +1873,7 @@ struct ModelUsagePane: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title + " · 估算总花费")
-                        .font(.system(size: 10, weight: .medium))
+                        .font(DesignTokens.Typography.captionMedium)
                         .foregroundStyle(.secondary)
                     Text(costs.isEmpty ? "—" : costs.keys.sorted().map { "\($0) " + String(format: "%.4f", costs[$0]!) }.joined(separator: " / "))
                         .font(.system(size: 16, weight: .bold, design: .rounded))
@@ -1882,10 +1882,10 @@ struct ModelUsagePane: View {
                 Spacer()
                 VStack(alignment: .trailing, spacing: 3) {
                     Text("\(records.count) 次请求")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(DesignTokens.Typography.footnoteSemibold)
                         .foregroundStyle(.primary)
                     Text("入 \(input) · 出 \(output) token")
-                        .font(.system(size: 10, design: .monospaced))
+                        .font(DesignTokens.Typography.monoCaption)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -1893,9 +1893,9 @@ struct ModelUsagePane: View {
             if unknown > 0 {
                 HStack(spacing: 4) {
                     Image(systemName: "info.circle")
-                        .font(.system(size: 9))
+                        .font(DesignTokens.Typography.caption)
                     Text("\(unknown) 次请求用量或费用未知，未计入对应合计")
-                        .font(.system(size: 9))
+                        .font(DesignTokens.Typography.caption)
                 }
                 .foregroundStyle(.tertiary)
             }
@@ -1916,8 +1916,8 @@ struct ModelUsagePane: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(request.taskLabel + " · " + request.statusLabel)
-                    .font(.system(size: 12, weight: .semibold))
-                Text(request.model).font(.system(size: 11)).foregroundStyle(.secondary)
+                    .font(DesignTokens.Typography.bodySemibold)
+                Text(request.model).font(DesignTokens.Typography.footnote).foregroundStyle(.secondary)
                 HStack {
                     Text(request.startedAt, format: .dateTime.month().day().hour().minute())
                     Spacer()
@@ -1925,11 +1925,11 @@ struct ModelUsagePane: View {
                     if let duration = request.durationSeconds {
                         Text(String(format: "%.1f 秒", duration))
                     }
-                }.font(.system(size: 10)).foregroundStyle(.secondary)
+                }.font(DesignTokens.Typography.caption).foregroundStyle(.secondary)
             }
             if let error = request.error { textBlock("错误", error) }
             textBlock("模型输出", request.output ?? "尚无输出")
-            if let tokens = request.outputTokenBudget { Text("本次输出额度：\(tokens) token").font(.system(size: 10)).foregroundStyle(.secondary) }
+            if let tokens = request.outputTokenBudget { Text("本次输出额度：\(tokens) token").font(DesignTokens.Typography.caption).foregroundStyle(.secondary) }
             if let parent = request.retryOf, let previous = model.modelRequests.first(where: { $0.id == parent }) {
                 Button("查看加长重试前的请求") { model.openRequest(previous) }.buttonStyle(.plain).foregroundStyle(Color.accentColor)
             }
@@ -1949,29 +1949,29 @@ struct ModelUsagePane: View {
                         if let cached = usage.cachedPromptTokens { Text("缓存命中 \(cached)") }
                         Text("思考 \(usage.reasoningTokens)")
                     }
-                }.font(.system(size: 10)).foregroundStyle(.secondary)
-            } else { Text("服务未返回用量").font(.system(size: 10)).foregroundStyle(.secondary) }
+                }.font(DesignTokens.Typography.caption).foregroundStyle(.secondary)
+            } else { Text("服务未返回用量").font(DesignTokens.Typography.caption).foregroundStyle(.secondary) }
             Divider().opacity(0.4)
             if !request.sources.isEmpty { RequestDisclosure(title: "原始来源", text: request.sources.joined(separator: "\n")) }
             RequestDisclosure(title: "系统提示词", text: request.system)
             RequestDisclosure(title: "原始输入", text: request.input)
             RequestDisclosure(title: "服务地址", text: request.endpoint)
         }
-        .font(.system(size: 11))
+        .font(DesignTokens.Typography.footnote)
         .id(request.id)
     }
 
     private func textBlock(_ title: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(title).font(.system(size: 11, weight: .semibold))
+                Text(title).font(DesignTokens.Typography.footnoteSemibold)
                 Spacer()
                 Button("复制") {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(text, forType: .string)
                 }.buttonStyle(.plain).font(.caption)
             }
-            Text(text).font(.system(size: 11)).textSelection(.enabled)
+            Text(text).font(DesignTokens.Typography.footnote).textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(8).background(Color.primary.opacity(0.04)).cornerRadius(6)
         }
@@ -2008,10 +2008,10 @@ struct ModelRequestGroup: View {
                         .font(.system(size: 9, weight: .bold))
                         .foregroundStyle(.secondary)
                         .frame(width: 10)
-                    Text(taskLabel).font(.system(size: 11, weight: .semibold))
+                    Text(taskLabel).font(DesignTokens.Typography.footnoteSemibold)
                     Spacer()
                     Text("\(records.count) 次")
-                        .font(.system(size: 10, design: .monospaced))
+                        .font(DesignTokens.Typography.monoCaption)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
@@ -2032,7 +2032,7 @@ struct ModelRequestGroup: View {
                             VStack(alignment: .leading, spacing: 5) {
                                 HStack(spacing: 6) {
                                     Text(request.retryOf != nil ? "加长重试" : (request.fallbackOf != nil ? "降级" : "主模型"))
-                                        .font(.system(size: 9, weight: .semibold))
+                                        .font(DesignTokens.Typography.captionSemibold)
                                         .padding(.horizontal, 5)
                                         .padding(.vertical, 1.5)
                                         .background(Color.accentColor.opacity(0.12))
@@ -2040,7 +2040,7 @@ struct ModelRequestGroup: View {
                                         .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
 
                                     Text(request.model)
-                                        .font(.system(size: 11, weight: .medium))
+                                        .font(DesignTokens.Typography.footnoteMedium)
                                         .lineLimit(1)
                                         .truncationMode(.middle)
 
@@ -2055,23 +2055,23 @@ struct ModelRequestGroup: View {
                                         .fill(request.statusColor)
                                         .frame(width: 5, height: 5)
                                     Text(request.statusLabel)
-                                        .font(.system(size: 10))
+                                        .font(DesignTokens.Typography.caption)
                                         .foregroundStyle(.secondary)
                                     Text("·")
                                         .foregroundStyle(.tertiary)
                                     Text(request.startedAt, style: .time)
-                                        .font(.system(size: 10, design: .monospaced))
+                                        .font(DesignTokens.Typography.monoCaption)
                                         .foregroundStyle(.secondary)
 
                                     Spacer()
 
                                     if let usage = request.usage {
                                         Text("入 \(usage.promptTokens) / 出 \(usage.completionTokens)")
-                                            .font(.system(size: 9, design: .monospaced))
+                                            .font(DesignTokens.Typography.monoSub)
                                             .foregroundStyle(.tertiary)
                                     } else {
                                         Text("用量未知")
-                                            .font(.system(size: 9))
+                                            .font(DesignTokens.Typography.caption)
                                             .foregroundStyle(.tertiary)
                                     }
                                 }
@@ -2121,7 +2121,7 @@ struct RequestDisclosure: View {
                 HStack(spacing: 6) {
                     Image(systemName: expanded ? "chevron.down" : "chevron.right")
                         .font(.system(size: 9, weight: .bold)).frame(width: 10)
-                    Text(title).font(.system(size: 11, weight: .semibold))
+                    Text(title).font(DesignTokens.Typography.footnoteSemibold)
                     Spacer(minLength: 0)
                 }
                 .foregroundStyle(.secondary)
@@ -2138,9 +2138,9 @@ struct RequestDisclosure: View {
                     Button("复制") {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(text, forType: .string)
-                    }.buttonStyle(.plain).font(.system(size: 10))
+                    }.buttonStyle(.plain).font(DesignTokens.Typography.caption)
                 }
-                Text(text).font(.system(size: 11)).textSelection(.enabled)
+                Text(text).font(DesignTokens.Typography.footnote).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(8)
@@ -2168,7 +2168,7 @@ struct TrashPane: View {
         ) {
             VStack(alignment: .leading, spacing: 10) {
                 if let error = model.timelineError {
-                    Text(error).font(.system(size: 10)).foregroundStyle(.red).padding(.horizontal, 14).padding(.top, 8)
+                    Text(error).font(DesignTokens.Typography.caption).foregroundStyle(.red).padding(.horizontal, 14).padding(.top, 8)
                 }
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 12) {
@@ -2178,7 +2178,7 @@ struct TrashPane: View {
                                     .font(.system(size: 22))
                                     .foregroundStyle(.tertiary)
                                 Text("回收站为空")
-                                    .font(.system(size: 12))
+                                    .font(DesignTokens.Typography.body)
                                     .foregroundStyle(.secondary)
                             }
                             .frame(maxWidth: .infinity, alignment: .center)
@@ -2200,14 +2200,14 @@ struct TrashRecordCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(record.item.title).font(.system(size: 12, weight: .semibold)).textSelection(.enabled)
+            Text(record.item.title).font(DesignTokens.Typography.bodySemibold).textSelection(.enabled)
             if record.item.timestamp != .distantPast {
                 DetailLine("时段", date(record.item.timestamp) + " — " + date(record.item.endTimestamp))
             }
             DetailLine("删除于", record.deletedAt.map(date) ?? "未记录")
             DetailLine("类型", record.item.isNarrative ? "活动整理" : "来源记忆")
             if !record.item.summary.isEmpty {
-                Text(record.item.summary).font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(record.item.summary).font(DesignTokens.Typography.footnote).foregroundStyle(.secondary)
                     .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             }
             if !record.item.apps.isEmpty { DetailLine("应用", record.item.apps.joined(separator: "、")) }
@@ -2220,7 +2220,7 @@ struct TrashRecordCard: View {
                     .accessibilityIdentifier("trash-restore")
                 Spacer()
                 Button("彻底删除", role: .destructive) { model.purgeSummary(record) }.accessibilityIdentifier("trash-purge")
-            }.font(.system(size: 11))
+            }.font(DesignTokens.Typography.footnote)
         }
         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.primary.opacity(0.04)).clipShape(RoundedRectangle(cornerRadius: 8))
@@ -2236,17 +2236,17 @@ struct SummaryEditPane: View {
     var body: some View {
         PanelPage(title: "编辑摘要", backHelp: "返回时间线", onBack: { model.editingSummary = nil }) {
             VStack(alignment: .leading, spacing: 12) {
-                Text("标题").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text("标题").font(DesignTokens.Typography.footnote).foregroundStyle(.secondary)
                 TextField("摘要标题", text: $model.editedTitle).textFieldStyle(.roundedBorder)
                     .accessibilityIdentifier("summary-edit-title")
-                Text("内容").font(.system(size: 11)).foregroundStyle(.secondary)
-                TextEditor(text: $model.editedSummary).font(.system(size: 12))
+                Text("内容").font(DesignTokens.Typography.footnote).foregroundStyle(.secondary)
+                TextEditor(text: $model.editedSummary).font(DesignTokens.Typography.body)
                     .padding(4).background(Color.primary.opacity(0.035))
                     .clipShape(RoundedRectangle(cornerRadius: 6))
                     .accessibilityIdentifier("summary-edit-body")
                 Text("手动修改会保留，重算不会覆盖。")
-                    .font(.system(size: 10)).foregroundStyle(.secondary)
-                if let error = model.editError { Text(error).font(.system(size: 10)).foregroundStyle(.red) }
+                    .font(DesignTokens.Typography.caption).foregroundStyle(.secondary)
+                if let error = model.editError { Text(error).font(DesignTokens.Typography.caption).foregroundStyle(.red) }
                 HStack {
                     if model.editingSummary?.manualEdit == true {
                         Button("恢复自动摘要") { model.saveSummaryEdit(restore: true) }

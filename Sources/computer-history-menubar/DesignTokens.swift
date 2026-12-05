@@ -44,15 +44,16 @@ enum DesignTokens {
         static let xl: CGFloat = 24
     }
 
-    // MARK: - 字体排版
+    // MARK: - 字体排版（最小正文 10pt，保证浅色/深色模式下可读性）
     enum Typography {
-        static let caption2 = Font.system(size: 9, weight: .regular)
-        static let caption2Medium = Font.system(size: 9, weight: .medium)
-        static let caption2Bold = Font.system(size: 9, weight: .bold)
+        static let caption2 = Font.system(size: 10, weight: .regular)
+        static let caption2Medium = Font.system(size: 10, weight: .medium)
+        static let caption2Bold = Font.system(size: 10, weight: .bold)
 
         static let caption = Font.system(size: 10, weight: .regular)
         static let captionMedium = Font.system(size: 10, weight: .medium)
         static let captionSemibold = Font.system(size: 10, weight: .semibold)
+        static let captionBold = Font.system(size: 10, weight: .bold)
 
         static let footnote = Font.system(size: 11, weight: .regular)
         static let footnoteMedium = Font.system(size: 11, weight: .medium)
@@ -63,10 +64,10 @@ enum DesignTokens {
         static let bodySemibold = Font.system(size: 12, weight: .semibold)
 
         static let headline = Font.system(size: 13, weight: .semibold)
-        static let title = Font.system(size: 14, weight: .bold)
+        static let title = Font.system(size: 14, weight: .semibold)
 
         static let monoCaption = Font.system(size: 10, weight: .medium, design: .monospaced)
-        static let monoSub = Font.system(size: 9, weight: .regular, design: .monospaced)
+        static let monoSub = Font.system(size: 10, weight: .regular, design: .monospaced)
         static let monoBody = Font.system(size: 11, weight: .regular, design: .monospaced)
     }
 
@@ -106,6 +107,29 @@ enum DesignTokens {
         /// 侧栏次要文字
         static let subtleText = Color.secondary
         /// 极次要文字 / 占位符
-        static let mutedText = Color.secondary.opacity(0.7)
+        static let mutedText = Color.secondary.opacity(0.75)
+    }
+}
+
+struct PanelIconButtonStyle: ButtonStyle {
+    @State private var isHovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .frame(width: 26, height: 26)
+            .background(
+                RoundedRectangle(cornerRadius: DesignTokens.Radius.sm, style: .continuous)
+                    .fill(configuration.isPressed ? Color.primary.opacity(0.12) : (isHovered ? Color.primary.opacity(0.08) : Color.primary.opacity(0.05)))
+            )
+            .contentShape(Rectangle())
+            .onHover { isHovered = $0 }
+    }
+}
+
+struct InlineLinkButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(Color.accentColor.opacity(configuration.isPressed ? 0.65 : 1))
+            .contentShape(Rectangle())
     }
 }
