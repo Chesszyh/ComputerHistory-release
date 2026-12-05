@@ -1,0 +1,20 @@
+CONTRIBUTING.md
+  h_a0b60935de1168 44,153
+README.md
+  h_a0b60935de1168 15,99
+docs/collector.md
+  h_a0b60935de1168 52,192,203,226,245,255,257,261,265,269
+docs/distribution.md
+  h_a0b60935de1168 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "daa17abfb11bd001ed20902a8636e9ae611c9713",
+  "prompts": {},
+  "humans": {
+    "h_a0b60935de1168": {
+      "author": "Chesszyh <chesszyh987@gmail.com>"
+    }
+  }
+}
