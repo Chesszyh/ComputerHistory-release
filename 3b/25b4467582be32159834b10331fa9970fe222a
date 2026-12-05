@@ -1,0 +1,14 @@
+scripts/test-menubar-usage.swift
+  h_a0b60935de1168 103-110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3b25b4467582be32159834b10331fa9970fe222a",
+  "prompts": {},
+  "humans": {
+    "h_a0b60935de1168": {
+      "author": "Chesszyh <chesszyh987@gmail.com>"
+    }
+  }
+}
