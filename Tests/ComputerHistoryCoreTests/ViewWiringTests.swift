@@ -61,9 +61,13 @@ final class ViewWiringTests: XCTestCase {
             .deletingLastPathComponent()
         let panel = root.appendingPathComponent(
             "Sources/computer-history-menubar/StatusPanel.swift")
+        let model = root.appendingPathComponent(
+            "Sources/computer-history-menubar/StatusModel.swift")
         let text = try String(contentsOf: panel, encoding: .utf8)
+            + "\n"
+            + (try String(contentsOf: model, encoding: .utf8))
 
-        for entry in ["SettingsSection(model:", "DetailPane(content:"] {
+        for entry in ["RuntimeStatusPopover(model:", "AttentionBanner(", "DetailPane(content:", "SettingsWindowView(model:"] {
             XCTAssertTrue(text.contains(entry),
                           "\(entry) 未接线——对应的界面不会出现")
         }
