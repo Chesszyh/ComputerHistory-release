@@ -1,0 +1,18 @@
+Sources/computer-history-menubar/StatusModel.swift
+  h_a0b60935de1168 179,840-853,861-862,865,869,871-872,1414-1420,1426-1433,1437-1464
+Sources/computer-history-menubar/StatusPanel.swift
+  h_a0b60935de1168 34,89-97,102,131-132,144-179,185-192,197-222,224-240,242-246,248-432,434-444,447-463,745-773,818-826,956-958,966-968,974-976,986-987,1024-1043,1091-1093,1146-1149,1160-1163,1714
+scripts/test-menubar-panel.swift
+  h_a0b60935de1168 73-78,80,170-177
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cf6b8ccd78870fe9c7772ca25c4a9d855ce1f787",
+  "prompts": {},
+  "humans": {
+    "h_a0b60935de1168": {
+      "author": "Chesszyh <chesszyh987@gmail.com>"
+    }
+  }
+}
