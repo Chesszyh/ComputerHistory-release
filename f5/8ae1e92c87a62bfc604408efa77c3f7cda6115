@@ -1,0 +1,26 @@
+Sources/ComputerHistoryCore/ConfigurationDrafts.swift
+  h_a0b60935de1168 32,57,154
+Sources/ComputerHistoryCore/ModelRequest.swift
+  h_a0b60935de1168 59-70,72
+Sources/computer-history-menubar/ReportsPane.swift
+  h_a0b60935de1168 106,117-134,137-143,155-156,167,172,174-176
+Sources/computer-history-menubar/SettingsPane.swift
+  h_a0b60935de1168 6-133,156,172-193,196,236-240,301-306,328-337,350,352-356,480,656-663,1023
+Sources/computer-history-menubar/StatusModel.swift
+  h_a0b60935de1168 214-262,333,694,710,1100,1356,1365-1368,1371,1381,1392,1438
+Sources/computer-history-menubar/StatusPanel.swift
+  h_a0b60935de1168 274,438,1200,1777-1778,1796-1815,1817-1822,1825-1828,1834,1838,2109
+scripts/test-menubar-settings.swift
+  h_a0b60935de1168 288,405,407-409,455-462
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f58ae1e92c87a62bfc604408efa77c3f7cda6115",
+  "prompts": {},
+  "humans": {
+    "h_a0b60935de1168": {
+      "author": "Chesszyh <chesszyh987@gmail.com>"
+    }
+  }
+}
