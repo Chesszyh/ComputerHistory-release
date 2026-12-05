@@ -31,6 +31,7 @@ private struct PanelVisibility: NSViewRepresentable {
 /// 菜单栏下拉面板。
 struct StatusPanel: View {
     @ObservedObject var model: StatusModel
+    @State private var showsStatusPopover = false
 
     var body: some View {
         Group {
@@ -85,29 +86,20 @@ struct StatusPanel: View {
             Divider().opacity(0.4)
 
             ScrollView(.vertical, showsIndicators: true) {
-                LazyVStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                    VStack(alignment: .leading, spacing: 14) {
-                        RuntimeSection(model: model)
-                        SettingsSection(model: model)
-                        VStack(spacing: 1) {
-                            PanelNavigationRow(title: "总结用量与费用", icon: "chart.xyaxis.line", detail: model.usageLoaded ? "\(model.modelRequests.count) 次请求" : "") { model.showsUsage = true }
-                            PanelNavigationRow(title: "日报、周报与导出", icon: "doc.text") { model.openReports() }
-                                .accessibilityIdentifier("open-reports")
-                        }
-                        .background(Color.primary.opacity(0.035))
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        TimelineHeading(model: model)
-                    }
-                    // Keep the individual rows in the scroll view's own lazy stack.
-                    ForEach(timelineEntries) { entry in
-                        switch entry {
-                        case .day(let day): timelineDayHeading(day)
-                        case .summary(let item): TimelineRow(item: item, model: model)
+                LazyVStack(alignment: .leading, spacing: DesignTokens.Spacing.sm, pinnedViews: [.sectionHeaders]) {
+                    TimelineHeading(model: model)
+                    ForEach(model.timelineGroups, id: \.day) { group in
+                        Section {
+                            ForEach(group.items) { item in
+                                TimelineRow(item: item, model: model)
+                            }
+                        } header: {
+                            timelineDayHeading(group.day)
                         }
                     }
                 }
                 .padding(.horizontal, 14)
-                .padding(.vertical, 12)
+                .padding(.vertical, 10)
                 .background(HistoryScrollObserver {
                     if model.timelineLimit < model.timelineCount {
                         model.timelineLimit = min(model.timelineLimit + 12, model.timelineCount)
@@ -124,29 +116,6 @@ struct StatusPanel: View {
         }
     }
 
-    private enum TimelineEntry: Identifiable {
-        case day(String)
-        case summary(TrayTimelineItem)
-
-        enum ID: Hashable {
-            case day(String)
-            case summary(String)
-        }
-
-        var id: ID {
-            switch self {
-            case .day(let day): .day(day)
-            case .summary(let item): .summary(item.id)
-            }
-        }
-    }
-
-    private var timelineEntries: [TimelineEntry] {
-        model.timelineGroups.flatMap { group in
-            [.day(group.day)] + group.items.map(TimelineEntry.summary)
-        }
-    }
-
     private func timelineDayHeading(_ day: String) -> some View {
         HStack(spacing: DesignTokens.Spacing.sm) {
             Text(model.dayLabel(day))
@@ -159,7 +128,8 @@ struct StatusPanel: View {
                 .fill(Color.primary.opacity(0.08))
                 .frame(height: 0.5)
         }
-        .padding(.top, DesignTokens.Spacing.xs)
+        .padding(.vertical, 4)
+        .background(.regularMaterial)
     }
 
     private var header: some View {
@@ -171,42 +141,326 @@ struct StatusPanel: View {
             Text("计算机历史")
                 .font(DesignTokens.Typography.headline)
             Spacer()
-            Text(model.stateLabel)
-                .font(DesignTokens.Typography.captionMedium)
+
+            if model.status.process.running {
+                Button {
+                    model.setRecording(!model.control.recording)
+                } label: {
+                    Image(systemName: model.control.recording ? "pause.fill" : "play.fill")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(model.control.recording ? .secondary : Color.accentColor)
+                        .frame(width: 22, height: 22)
+                        .background(
+                            RoundedRectangle(cornerRadius: DesignTokens.Radius.sm, style: .continuous)
+                                .fill(Color.primary.opacity(0.06))
+                        )
+                }
+                .buttonStyle(.plain)
+                .help(model.control.recording ? "暂停记录" : "恢复记录")
+                .accessibilityLabel(model.control.recording ? "暂停记录" : "恢复记录")
+                .accessibilityIdentifier("toggle-recording")
+            }
+
+            Button {
+                showsStatusPopover.toggle()
+            } label: {
+                HStack(spacing: 4) {
+                    Text(model.stateLabel)
+                        .font(DesignTokens.Typography.captionMedium)
+                    if model.status.memories.pendingSegments > 0 {
+                        Text("· \(model.status.memories.pendingSegments)待补")
+                            .font(DesignTokens.Typography.caption)
+                    } else if model.isFlushPending {
+                        Text("· 生成中")
+                            .font(DesignTokens.Typography.caption)
+                    }
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 8, weight: .bold))
+                }
                 .foregroundStyle(model.stateColor.swatch)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
                 .background(model.stateColor.swatch.opacity(0.12))
                 .clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .help("查看运行状态、积压总结与快捷开关")
+            .accessibilityLabel("运行状态，\(model.stateLabel)")
+            .accessibilityIdentifier("status-popover-trigger")
+            .popover(isPresented: $showsStatusPopover, arrowEdge: .bottom) {
+                RuntimeStatusPopover(model: model, isPresented: $showsStatusPopover)
+            }
         }
     }
 
     private var footer: some View {
-        HStack(spacing: 8) {
-            ToolbarIconButton(icon: "arrow.clockwise", tooltip: "刷新状态") {
-                model.refreshAll()
+        HStack(spacing: DesignTokens.Spacing.sm6) {
+            FooterActionButton(
+                title: "报告",
+                icon: "doc.text",
+                accessibility: "日报、周报与导出"
+            ) {
+                model.openReports()
             }
-            ToolbarIconButton(icon: "folder", tooltip: "打开数据目录") {
-                model.openDataDirectory()
+            .accessibilityIdentifier("open-reports")
+
+            FooterActionButton(
+                title: "用量",
+                icon: "chart.xyaxis.line",
+                accessibility: "总结用量与费用"
+            ) {
+                model.showsUsage = true
             }
-            // 手动推一把积压的生成。监督进程按周期跑，但积压多时不必干等。
-            ToolbarIconButton(
-                icon: model.flushRequested ? "checkmark" : "bolt",
-                tooltip: model.flushRequested ? "已请求生成" : "立即生成积压总结") {
-                    model.requestFlush()
-                }
-            ToolbarIconButton(icon: "checklist", tooltip: "多选摘要并复制") {
+            .accessibilityIdentifier("open-usage")
+
+            FooterActionButton(
+                title: "多选",
+                icon: "checklist",
+                isActive: model.isSelectingSummaries,
+                accessibility: "多选摘要并复制"
+            ) {
                 model.toggleSummarySelection()
-            }.accessibilityIdentifier("select-summaries")
-            ToolbarIconButton(icon: "trash", tooltip: "回收站") {
-                model.showsTrash = true
-            }.accessibilityIdentifier("open-trash")
+            }
+            .accessibilityIdentifier("select-summaries")
+
             Spacer()
 
-            ToolbarIconButton(icon: "power", tooltip: "退出计算机历史") {
-                NSApplication.shared.terminate(nil)
+            Menu {
+                Button {
+                    showsStatusPopover = true
+                } label: {
+                    Label(
+                        model.status.memories.pendingSegments > 0
+                            ? "运行状态与积压（\(model.status.memories.pendingSegments) 段待补）"
+                            : "运行状态与积压",
+                        systemImage: "gauge.medium"
+                    )
+                }
+
+                Button {
+                    model.requestFlush()
+                } label: {
+                    Label(
+                        model.isFlushPending ? "已请求生成积压总结" : "立即生成积压总结",
+                        systemImage: model.isFlushPending ? "checkmark" : "bolt"
+                    )
+                }
+                .disabled(!model.status.process.running || !model.control.summarizing)
+
+                Button {
+                    model.showsTrash = true
+                } label: {
+                    Label(
+                        model.deletedSummaries.isEmpty ? "回收站" : "回收站（\(model.deletedSummaries.count)）",
+                        systemImage: "trash"
+                    )
+                }
+
+                Divider()
+
+                Button {
+                    model.openDataDirectory()
+                } label: {
+                    Label("打开数据目录", systemImage: "folder")
+                }
+
+                Button {
+                    model.openLog()
+                } label: {
+                    Label("查看日志", systemImage: "doc.plaintext")
+                }
+
+                Button {
+                    model.openSummarySettings()
+                } label: {
+                    Label("设置…", systemImage: "gearshape")
+                }
+                .keyboardShortcut(",", modifiers: .command)
+
+                Divider()
+
+                Button(role: .destructive) {
+                    NSApplication.shared.terminate(nil)
+                } label: {
+                    Label("退出计算机历史", systemImage: "power")
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 26, height: 26)
+                    .background(
+                        RoundedRectangle(cornerRadius: DesignTokens.Radius.sm, style: .continuous)
+                            .fill(Color.primary.opacity(0.05))
+                    )
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .accessibilityLabel(Text("更多操作"))
+            .accessibilityIdentifier("footer-more-menu")
+        }
+    }
+}
+
+private struct FooterActionButton: View {
+    let title: String
+    let icon: String
+    var isActive: Bool = false
+    let accessibility: String
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 11, weight: .medium))
+                Text(title)
+                    .font(DesignTokens.Typography.footnoteMedium)
+            }
+            .foregroundStyle(isActive ? Color.accentColor : (isHovered ? .primary : .secondary))
+            .padding(.horizontal, 8)
+            .frame(height: 26)
+            .background(
+                RoundedRectangle(cornerRadius: DesignTokens.Radius.sm, style: .continuous)
+                    .fill(isActive ? Color.accentColor.opacity(0.14) : (isHovered ? Color.primary.opacity(0.08) : Color.clear))
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .accessibilityLabel(accessibility)
+    }
+}
+
+struct RuntimeStatusPopover: View {
+    @ObservedObject var model: StatusModel
+    @Binding var isPresented: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+            HStack {
+                Text("运行状态")
+                    .font(DesignTokens.Typography.bodySemibold)
+                Spacer()
+                Text(model.status.inputListening?.label ?? "输入监听状态未知")
+                    .font(DesignTokens.Typography.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            // 积压总结状态卡片
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm6) {
+                HStack(spacing: DesignTokens.Spacing.sm6) {
+                    Image(systemName: model.hasPendingBacklog ? "tray.full.fill" : "checkmark.circle.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(model.hasPendingBacklog ? Color.orange : Color.green)
+                    Text(backlogSummaryText)
+                        .font(DesignTokens.Typography.footnoteMedium)
+                        .foregroundStyle(.primary)
+                    Spacer()
+                }
+
+                HStack(spacing: DesignTokens.Spacing.sm) {
+                    Button {
+                        model.requestFlush()
+                    } label: {
+                        Label(
+                            model.isFlushPending ? "已请求生成…" : "立即生成",
+                            systemImage: model.isFlushPending ? "checkmark" : "bolt.fill"
+                        )
+                        .font(DesignTokens.Typography.captionMedium)
+                    }
+                    .controlSize(.small)
+                    .disabled(!model.status.process.running || !model.control.summarizing || model.isFlushPending)
+                    .accessibilityIdentifier("popover-flush-backlog")
+
+                    if !model.status.process.running {
+                        Text("采集器未运行")
+                            .font(DesignTokens.Typography.caption)
+                            .foregroundStyle(.secondary)
+                    } else if !model.control.summarizing {
+                        Text("已暂停模型总结")
+                            .font(DesignTokens.Typography.caption)
+                            .foregroundStyle(.secondary)
+                    } else if model.isFlushPending {
+                        Text("等待后台处理")
+                            .font(DesignTokens.Typography.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .padding(DesignTokens.Spacing.sm)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: DesignTokens.Radius.md, style: .continuous)
+                    .fill(Color.primary.opacity(0.04))
+            )
+
+            RuntimeMetricsGrid(model: model)
+
+            Divider().opacity(0.4)
+
+            VStack(alignment: .leading, spacing: 0) {
+                ToggleRow(
+                    title: "记录活动",
+                    subtitle: "关闭后不再采样，也不写入事件",
+                    isOn: Binding(
+                        get: { model.control.recording },
+                        set: { model.setRecording($0) }))
+                Divider().opacity(0.4)
+                ToggleRow(
+                    title: "模型总结",
+                    subtitle: "关闭后暂停自动总结",
+                    isOn: Binding(
+                        get: { model.control.summarizing },
+                        set: { model.setSummarizing($0) }))
+            }
+
+            Divider().opacity(0.4)
+
+            HStack {
+                Button {
+                    isPresented = false
+                    model.openLog()
+                } label: {
+                    Label("查看日志", systemImage: "doc.plaintext")
+                        .font(DesignTokens.Typography.captionMedium)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("open-log")
+
+                Spacer()
+
+                Button {
+                    isPresented = false
+                    model.openSummarySettings()
+                } label: {
+                    Label("打开设置…", systemImage: "gearshape")
+                        .font(DesignTokens.Typography.captionMedium)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.accentColor)
             }
         }
+        .padding(DesignTokens.Spacing.lg14)
+        .frame(width: 316)
+    }
+
+    private var backlogSummaryText: String {
+        let pending = model.status.memories.pendingSegments
+        let unmerged = model.unmergedSummaryCount
+        if pending > 0 && unmerged > 0 {
+            return "积压 \(pending) 段待总结 · \(unmerged) 条待归纳"
+        }
+        if pending > 0 {
+            return "当前有 \(pending) 段积压待总结"
+        }
+        if unmerged > 0 {
+            return "当前有 \(unmerged) 条记忆待归纳"
+        }
+        return "暂无积压总结"
     }
 }
 
@@ -282,50 +536,6 @@ struct LiveActivityCard: View {
 }
 
 // MARK: - 运行状态与指标网格
-
-struct RuntimeSection: View {
-    @ObservedObject var model: StatusModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.18)) {
-                    model.showsRuntimeDetails.toggle()
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: model.showsRuntimeDetails ? "chevron.down" : "chevron.right")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 10)
-                    Text("运行状态")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Text(summaryLine)
-                        .font(.system(size: 10, design: .monospaced))
-                        .foregroundStyle(.tertiary)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            if model.showsRuntimeDetails {
-                Text(model.status.inputListening?.label ?? "输入监听状态未知").font(.system(size: 10)).foregroundStyle(.secondary)
-                RuntimeMetricsGrid(model: model)
-                Button { model.openLog() } label: {
-                    Label("查看日志", systemImage: "doc.text").font(.system(size: 10))
-                }.buttonStyle(.plain).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("open-log")
-            }
-        }
-    }
-
-    private var summaryLine: String {
-        let s = model.status
-        return "\(s.data.segmentCount)段 · \(s.data.eventCount)事件 · \(s.memories.count)记忆"
-    }
-}
 
 struct RuntimeMetricsGrid: View {
     @ObservedObject var model: StatusModel
@@ -532,24 +742,35 @@ private struct TimelineHeading: View {
 
     @ViewBuilder
     private var selectionBar: some View {
-        HStack(spacing: DesignTokens.Spacing.sm) {
-            Text(model.selectionMessage ?? "已选 \(model.selectedSummaryIDs.count) 条")
-                .font(DesignTokens.Typography.caption).foregroundStyle(.secondary)
-            Spacer()
-            Button("复制所选") { model.copySelectedSummaries() }
-                .disabled(model.selectedSummaryIDs.isEmpty)
-                .accessibilityIdentifier("copy-selected")
-            if model.effectiveTimelineMode == .continuous {
-                Menu("归属") {
-                    Button("关联为同一任务") { model.correctActivities(.sameTask) }
-                    Button("标记为不同任务") { model.correctActivities(.differentTask) }
-                    Button("按来源片段拆分") { model.correctActivities(.split) }
-                    Divider()
-                    Button("撤销上次归属修改") { model.undoActivityCorrection() }
-                }.accessibilityIdentifier("activity-corrections")
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            HStack(spacing: DesignTokens.Spacing.sm) {
+                Text(model.selectionMessage ?? "已选 \(model.selectedSummaryIDs.count) 条")
+                    .font(DesignTokens.Typography.caption).foregroundStyle(.secondary)
+                Spacer()
+                if !model.selectedSummaryIDs.isEmpty {
+                    Button("清空") { model.clearSummarySelection() }
+                        .accessibilityIdentifier("clear-selected")
+                }
+                Button("复制所选") { model.copySelectedSummaries() }
+                    .disabled(model.selectedSummaryIDs.isEmpty)
+                    .accessibilityIdentifier("copy-selected")
+                if model.effectiveTimelineMode == .continuous {
+                    Menu("归属") {
+                        Button("关联为同一任务") { model.correctActivities(.sameTask) }
+                        Button("标记为不同任务") { model.correctActivities(.differentTask) }
+                        Button("按来源片段拆分") { model.correctActivities(.split) }
+                        Divider()
+                        Button("撤销上次归属修改") { model.undoActivityCorrection() }
+                    }.accessibilityIdentifier("activity-corrections")
+                }
+                Button("完成") { model.toggleSummarySelection() }
+            }.controlSize(.small)
+            if model.lastSelectedSummaryID != nil {
+                Text("提示：悬停其他条目可点「选到这里」，或按住 Shift 单击连续选择。")
+                    .font(DesignTokens.Typography.caption)
+                    .foregroundStyle(.secondary)
             }
-            Button("完成") { model.toggleSummarySelection() }
-        }.controlSize(.small)
+        }
     }
 
     private var emptyStateView: some View {
@@ -594,8 +815,15 @@ struct TimelineRow: View {
     }
 
     private func activateSummary() {
-        if model.isSelectingSummaries { model.selectSummary(item) }
-        else { model.copySummary(of: item) }
+        if model.isSelectingSummaries {
+            if NSEvent.modifierFlags.contains(.shift), model.canSelectRange(to: item) {
+                model.selectSummariesThrough(item)
+            } else {
+                model.selectSummary(item)
+            }
+        } else {
+            model.copySummary(of: item)
+        }
     }
 
     private func toggleOverview() {
@@ -725,15 +953,9 @@ struct TimelineRow: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
-                .gesture(TapGesture(count: 2).exclusively(before: TapGesture(count: 1)).onEnded { value in
-                    if model.isSelectingSummaries { activateSummary(); return }
-                    switch value {
-                    case .first:
-                        if item.children != nil { model.toggleExpanded(item.id) }
-                        else { model.editSummary(item) }
-                    case .second: activateSummary()
-                    }
-                })
+                .onTapGesture {
+                    activateSummary()
+                }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -741,13 +963,17 @@ struct TimelineRow: View {
                 .accessibilityActions {
                     if !item.isAway {
                         Button(expansionLabel) { toggleOverview() }
+                        if model.canSelectRange(to: item) {
+                            Button("选择到这里") { model.selectSummariesThrough(item) }
+                        }
                         if model.canEditSummary(item) {
                             Button("编辑摘要") { model.editSummary(item) }
                         }
                     }
                 }
-                .help(item.isAway ? "离开电脑记录" : model.isSelectingSummaries ? selectionLabel
-                      : item.children != nil ? "单击复制，双击展开活动" : "单击复制，双击编辑摘要")
+                .help(item.isAway ? "离开电脑记录" : model.isSelectingSummaries
+                      ? (model.canSelectRange(to: item) ? "单击勾选，Shift+单击连续选择到这里" : selectionLabel)
+                      : "单击复制摘要")
 
                 // 概要展开：内容留在原地，不改变布局层级，也不打开新窗口。
                 if !item.isAway {
@@ -757,8 +983,8 @@ struct TimelineRow: View {
                             .font(.system(size: 12))
                             .foregroundStyle(model.isExpanded(item.id)
                                              ? AnyShapeStyle(Color.accentColor)
-                                             : AnyShapeStyle(.tertiary))
-                            .opacity(isHovered || model.isExpanded(item.id) ? 1 : 0.45)
+                                             : AnyShapeStyle(.secondary))
+                            .opacity(isHovered || model.isExpanded(item.id) ? 1 : 0.72)
                     }
                     .buttonStyle(.plain)
                     .padding(.top, 1)
@@ -795,6 +1021,26 @@ struct TimelineRow: View {
                     .padding(.trailing, 6)
                     .transition(.opacity)
                     .allowsHitTesting(false)
+                } else if isHovered && model.canSelectRange(to: item) {
+                    Button {
+                        model.selectSummariesThrough(item)
+                    } label: {
+                        Text("选到这里")
+                            .font(DesignTokens.Typography.captionMedium)
+                            .foregroundStyle(Color.accentColor)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(
+                                Capsule()
+                                    .fill(Color.accentColor.opacity(0.14))
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .help("选中上次勾选条目到此条目的全部摘要")
+                    .accessibilityIdentifier("select-range-to-\(item.id)")
+                    .padding(.top, 4)
+                    .padding(.trailing, 26)
+                    .transition(.opacity)
                 } else if isHovered && !model.isSelectingSummaries {
                     HStack(spacing: 2) {
                         Button {
@@ -842,6 +1088,9 @@ struct TimelineRow: View {
             .onHover { isHovered = $0 }
             .contextMenu {
                 if !item.isAway {
+                    if model.canSelectRange(to: item) {
+                        Button("选择到这里") { model.selectSummariesThrough(item) }
+                    }
                     if model.canEditSummary(item) {
                         Button("编辑摘要") { model.editSummary(item) }
                     }
@@ -894,14 +1143,10 @@ struct FoldedActivities: View {
                     HStack(spacing: 6) {
                         Text(child.title)
                             .font(.system(size: 11, weight: .medium))
-                            .gesture(TapGesture(count: 2).exclusively(before: TapGesture()).onEnded { value in
-                                switch value {
-                                case .first: model.editSummary(child)
-                                case .second:
-                                    if model.isSelectingSummaries { model.selectSummary(child) }
-                                    else { model.copySummary(of: child) }
-                                }
-                            })
+                            .onTapGesture {
+                                if model.isSelectingSummaries { model.selectSummary(child) }
+                                else { model.copySummary(of: child) }
+                            }
                         Spacer()
                         if !child.apps.isEmpty {
                             ApplicationBadges(bundleIDs: child.apps)
@@ -912,14 +1157,10 @@ struct FoldedActivities: View {
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                             .contentShape(Rectangle())
-                            .gesture(TapGesture(count: 2).exclusively(before: TapGesture()).onEnded { value in
-                                switch value {
-                                case .first: model.editSummary(child)
-                                case .second:
-                                    if model.isSelectingSummaries { model.selectSummary(child) }
-                                    else { model.copySummary(of: child) }
-                                }
-                            })
+                            .onTapGesture {
+                                if model.isSelectingSummaries { model.selectSummary(child) }
+                                else { model.copySummary(of: child) }
+                            }
                     }
                     HStack(spacing: 8) {
                         if model.isSelectingSummaries {
@@ -1241,69 +1482,6 @@ struct ApplicationBadges: View {
     }
 }
 
-// MARK: - 工具栏按钮
-
-struct ToolbarIconButton: View {
-    let icon: String
-    let tooltip: String
-    let action: () -> Void
-
-    @State private var isHovered = false
-    @State private var showsTooltip = false
-    @State private var hoverTask: Task<Void, Never>?
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: icon)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(isHovered ? .primary : .secondary)
-                .frame(width: 26, height: 26)
-                .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(isHovered ? Color.primary.opacity(0.08) : Color.clear)
-                )
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(tooltip))
-        .onHover { hovering in
-            isHovered = hovering
-            hoverTask?.cancel()
-            if hovering {
-                hoverTask = Task { @MainActor in
-                    // 自实现的提示：系统 .help 的延迟固定在一秒以上且不可配置，
-                    // 图标工具栏靠它认字太慢。
-                    try? await Task.sleep(nanoseconds: 220_000_000)
-                    guard !Task.isCancelled else { return }
-                    showsTooltip = true
-                }
-            } else {
-                showsTooltip = false
-            }
-        }
-        // 提示画在按钮上方：底部工具栏之上是滚动区，落在面板边界内不会被裁。
-        .overlay(alignment: .bottom) {
-            if showsTooltip {
-                Text(tooltip)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .fill(Color.black.opacity(0.82))
-                    )
-                    .fixedSize()
-                    .offset(y: -30)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                    .transition(.opacity)
-                    .zIndex(10)
-            }
-        }
-        .animation(.easeOut(duration: 0.1), value: showsTooltip)
-    }
-}
-
 extension StatusModel.StatusColor {
     var swatch: Color {
         switch self {
@@ -1533,77 +1711,7 @@ struct SectionBlock: View {
     }
 }
 
-// MARK: - 设置
-
-/// 运行开关。
-///
-/// 与运行状态一样默认收起——它们是「偶尔调一次」的设置，不是日常要看的信息。
-struct SettingsSection: View {
-    @ObservedObject var model: StatusModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.15)) {
-                    model.showsSettings.toggle()
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: model.showsSettings ? "chevron.down" : "chevron.right")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 10)
-                    Text("设置")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    if !model.control.recording {
-                        PillLabel(text: "已暂停记录", tint: .orange)
-                    } else if !model.control.summarizing {
-                        PillLabel(text: "已暂停总结", tint: .orange)
-                    }
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            if model.showsSettings {
-                VStack(alignment: .leading, spacing: 0) {
-                    ToggleRow(
-                        title: "记录活动",
-                        subtitle: "关闭后不再采样，也不写入事件",
-                        isOn: Binding(
-                            get: { model.control.recording },
-                            set: { model.setRecording($0) }))
-                    Divider().opacity(0.4)
-                    ToggleRow(
-                        title: "模型总结",
-                        subtitle: "关闭后暂停自动总结",
-                        isOn: Binding(
-                            get: { model.control.summarizing },
-                            set: { model.setSummarizing($0) }))
-                    Divider().opacity(0.4)
-                    ToggleRow(
-                        title: "登录时启动托盘",
-                        subtitle: model.loginItemEnabled
-                            ? "已登记为登录项"
-                            : "开机登录系统时自动启动托盘",
-                        isOn: Binding(
-                            get: { model.loginItemEnabled },
-                            set: { model.setLoginItem($0) }))
-                    Divider().opacity(0.4)
-                    ToggleRow(title: "GitHub 私有备份", subtitle: "每天备份整理后的活动和报告", isOn: Binding(
-                        get: { model.effectiveBackupEnabled }, set: { model.setBackupEnabled($0) }))
-                        .accessibilityIdentifier("backup-quick-toggle")
-                    Divider().opacity(0.4)
-                    PanelNavigationRow(title: "总结提示词与配置", icon: "slider.horizontal.3") { model.openSummarySettings() }
-
-                }
-                .padding(.top, 4)
-            }
-        }
-    }
-}
+// MARK: - 开关行
 
 /// 一行开关：标题 + 说明 + Toggle。
 struct ToggleRow: View {
@@ -1631,23 +1739,6 @@ struct ToggleRow: View {
         .padding(.vertical, 6)
     }
 }
-
-/// 小圆角标签，用于在收起状态下提示当前处于暂停。
-struct PillLabel: View {
-    let text: String
-    let tint: Color
-
-    var body: some View {
-        Text(text)
-            .font(.system(size: 9, weight: .semibold))
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1)
-            .background(tint.opacity(0.15))
-            .foregroundStyle(tint)
-            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-    }
-}
-
 
 struct ModelUsagePane: View {
     @ObservedObject var model: StatusModel
@@ -2055,26 +2146,6 @@ struct RequestDisclosure: View {
             .padding(.top, 6)
             }
         }
-    }
-}
-
-struct PanelNavigationRow: View {
-    let title: String
-    let icon: String
-    var detail: String = ""
-    let action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: icon).font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(Color.accentColor).frame(width: 16)
-                Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(.primary)
-                Spacer(minLength: 4)
-                if !detail.isEmpty { Text(detail).font(.system(size: 10)).foregroundStyle(.secondary).monospacedDigit() }
-                Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(.tertiary)
-            }
-            .padding(.horizontal, 10).frame(minHeight: 34).contentShape(Rectangle())
-        }.buttonStyle(.plain)
     }
 }
 

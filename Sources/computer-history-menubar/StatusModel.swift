@@ -176,6 +176,7 @@ final class StatusModel: ObservableObject {
     @Published var monthlyBudget = ""
     @Published var isSelectingSummaries = false
     @Published var selectedSummaryIDs: Set<String> = []
+    @Published private(set) var lastSelectedSummaryID: String?
     @Published var editingSummary: TimelineItem? {
         didSet {
             if editingSummary != nil {
@@ -836,6 +837,20 @@ final class StatusModel: ObservableObject {
         pasteboard.setString(text, forType: .string)
     }
 
+    var isFlushPending: Bool {
+        flushRequested || control.flushRequested
+    }
+
+    var unmergedSummaryCount: Int {
+        allTimelineGroups.flatMap(\.items).reduce(0) { count, item in
+            count + ((!item.isAway && !item.isNarrative) ? 1 : 0)
+        }
+    }
+
+    var hasPendingBacklog: Bool {
+        status.memories.pendingSegments > 0 || unmergedSummaryCount > 0
+    }
+
     /// 请求监督进程立即跑一轮生成。
     ///
     /// 托盘不自己调用模型——密钥在监督进程的环境里，且生成任务已有一套串行与
@@ -843,14 +858,18 @@ final class StatusModel: ObservableObject {
     func requestFlush() {
         do {
             try CollectorControl.update(root: root, flushRequested: true)
+            control.flushRequested = true
+            timelineError = nil
         } catch {
             NSLog("写入立即生成请求失败：\(error)")
+            timelineError = "写入立即生成请求失败：\(error)"
             return
         }
         flushRequested = true
-        Task { @MainActor in
+        Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 3_000_000_000)
-            flushRequested = false
+            self?.flushRequested = false
+            self?.refreshSlow(forceHistory: false)
         }
     }
 
@@ -1392,13 +1411,55 @@ final class StatusModel: ObservableObject {
     func toggleSummarySelection() {
         isSelectingSummaries.toggle()
         selectedSummaryIDs.removeAll()
+        lastSelectedSummaryID = nil
+        selectionMessage = nil
+    }
+
+    func clearSummarySelection() {
+        selectedSummaryIDs.removeAll()
+        lastSelectedSummaryID = nil
         selectionMessage = nil
     }
 
     func selectSummary(_ item: TimelineItem) {
         guard !item.isAway else { return }
-        if !selectedSummaryIDs.insert(item.id).inserted { selectedSummaryIDs.remove(item.id) }
+        if selectedSummaryIDs.insert(item.id).inserted {
+            lastSelectedSummaryID = item.id
+        } else {
+            selectedSummaryIDs.remove(item.id)
+            if lastSelectedSummaryID == item.id {
+                lastSelectedSummaryID = visibleSelectableSummaries.last { selectedSummaryIDs.contains($0.id) }?.id
+            }
+        }
         selectionMessage = nil
+    }
+
+    func canSelectRange(to item: TimelineItem) -> Bool {
+        guard isSelectingSummaries, !item.isAway,
+              let anchor = lastSelectedSummaryID, anchor != item.id else { return false }
+        let items = visibleSelectableSummaries
+        return items.contains { $0.id == anchor } && items.contains { $0.id == item.id }
+    }
+
+    func selectSummariesThrough(_ target: TimelineItem) {
+        guard !target.isAway else { return }
+        let items = visibleSelectableSummaries
+        guard let anchor = lastSelectedSummaryID,
+              let startIndex = items.firstIndex(where: { $0.id == anchor }),
+              let endIndex = items.firstIndex(where: { $0.id == target.id }) else {
+            selectSummary(target)
+            return
+        }
+        let range = min(startIndex, endIndex)...max(startIndex, endIndex)
+        for item in items[range] {
+            selectedSummaryIDs.insert(item.id)
+        }
+        lastSelectedSummaryID = target.id
+        selectionMessage = nil
+    }
+
+    private var visibleSelectableSummaries: [TimelineItem] {
+        timelineGroups.flatMap(\.items).filter { !$0.isAway }
     }
 
     func copySelectedSummaries() {

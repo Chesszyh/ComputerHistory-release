@@ -70,10 +70,14 @@ struct HistoryRegression {
         liveSubscription.cancel()
         if canInspectAccessibility {
             precondition(inspectAccessibility { elements in
-                let labels = Set(elements.compactMap { accessibilityAttribute($0, kAXDescriptionAttribute) as? String })
-                return ["刷新状态", "打开数据目录", "立即生成积压总结", "多选摘要并复制", "回收站", "退出计算机历史"]
+                let labels = Set(elements.flatMap { element -> [String] in
+                    [kAXDescriptionAttribute, kAXTitleAttribute].compactMap {
+                        accessibilityAttribute(element, $0) as? String
+                    }
+                })
+                return ["日报、周报与导出", "总结用量与费用", "多选摘要并复制", "更多操作"]
                     .allSatisfy { labels.contains($0) }
-            }, "Icon buttons must expose their operation labels")
+            }, "Footer action buttons must expose their operation labels")
         } else {
             print("SKIP: native accessibility labels and actions (test process lacks Accessibility permission)")
         }
@@ -163,6 +167,14 @@ struct HistoryRegression {
         let copied = NSPasteboard.general.string(forType: .string)!
         precondition(copied.contains("整理项目文档 1\n") && copied.contains("整理项目文档 120\n"))
         precondition(!copied.contains("整理项目文档 2\n"), "Copy must include selected entries across pages, without unselected entries")
+        model.clearSummarySelection()
+        model.selectSummary(allItems[1])
+        precondition(model.canSelectRange(to: allItems[4]), "Selecting an anchor must enable range selection to another visible item")
+        model.selectSummariesThrough(allItems[4])
+        precondition(model.selectedSummaryIDs == Set(allItems[1...4].map(\.id)), "Range selection must select all non-away items inclusively")
+        model.toggleSummarySelection()
+        model.requestFlush()
+        precondition(model.isFlushPending && CollectorControl.load(root: root).flushRequested, "Flush request must persist to control.json")
         let memoryDirectory = root.appendingPathComponent("memories")
         try! FileManager.default.createDirectory(at: memoryDirectory, withIntermediateDirectories: true)
         let memory = memoryDirectory.appendingPathComponent("2020-01-01T10-00-00Z-ABCD-10min-memory-summary.md")
