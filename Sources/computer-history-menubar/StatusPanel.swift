@@ -2255,7 +2255,10 @@ struct SummaryEditPane: View {
                     }
                     Spacer()
                     Button("取消") { model.editingSummary = nil }
-                    Button("保存") { model.saveSummaryEdit() }.keyboardShortcut(.defaultAction)
+                    Button("保存") { model.saveSummaryEdit() }
+                        .buttonStyle(.borderedProminent)
+                        .frame(minWidth: 56)
+                        .keyboardShortcut(.defaultAction)
                         .accessibilityIdentifier("summary-edit-save")
                 }.controlSize(.small)
             }

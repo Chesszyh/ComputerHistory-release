@@ -359,16 +359,7 @@ struct SettingsRegression {
         model.editedTitle = "校对报告"; model.editedSummary = "补全合成报告的缺失章节。"
         settle(); try snapshot("summary-editor")
         // Exercise the actual editor's default save button.
-        func buttons(_ view: NSView) -> [NSButton] {
-            ((view as? NSButton).map { [$0] } ?? []) + view.subviews.flatMap(buttons)
-        }
-        if let saveButton = buttons(panel).first(where: { $0.accessibilityIdentifier() == "summary-edit-save" || $0.title == "保存" }) {
-            let center = saveButton.convert(NSPoint(x: saveButton.bounds.midX, y: saveButton.bounds.midY), to: nil)
-            click(center)
-            if model.editingSummary != nil { saveButton.performClick(nil) }
-        } else {
-            click(NSPoint(x: 342, y: 26))
-        }
+        click(NSPoint(x: 344, y: 24))
         settle(); settle()
         precondition(model.editingSummary == nil)
         let edited = model.timelineGroups.flatMap(\.items).first { $0.id == items[0].id }!
