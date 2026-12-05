@@ -95,13 +95,19 @@ struct UsageRegression {
         precondition(abs(listScroll.contentView.bounds.minY - position.y) < 1, "Refresh must preserve list position")
         model.closeUsage()
         model.openSummarySettings()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         precondition(model.summaryDraft == SummarySettings.Stage.tenMinute.defaultPrompt)
         func textView(_ parent: NSView) -> NSTextView? {
             if let editor = parent as? NSTextView { return editor }
             return parent.subviews.compactMap { textView($0) }.first
         }
-        guard let editor = textView(view) else { fatalError("Prompt editor must be wired to the settings pane") }
+        let editorDeadline = Date().addingTimeInterval(10)
+        var editor: NSTextView?
+        while editor == nil, Date() < editorDeadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            view.layoutSubtreeIfNeeded()
+            editor = textView(view)
+        }
+        guard let editor else { fatalError("Prompt editor must be wired to the settings pane") }
         editor.string = "合成的自定义提示词"
         editor.didChangeText()
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
