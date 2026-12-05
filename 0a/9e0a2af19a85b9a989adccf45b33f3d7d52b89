@@ -1,0 +1,16 @@
+Sources/computer-history-menubar/StatusPanel.swift
+  h_a0b60935de1168 2258-2261
+scripts/test-menubar-settings.swift
+  h_a0b60935de1168 362
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0a9e0a2af19a85b9a989adccf45b33f3d7d52b89",
+  "prompts": {},
+  "humans": {
+    "h_a0b60935de1168": {
+      "author": "Chesszyh <chesszyh987@gmail.com>"
+    }
+  }
+}
