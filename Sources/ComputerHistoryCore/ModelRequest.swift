@@ -56,12 +56,20 @@ public struct ModelRequest: Codable, Sendable, Equatable, Identifiable {
         try EventStreamJSON.makeDecoder(acceptingLegacyNumericDates: true).decode(Self.self, from: Data(contentsOf: url))
     }
 
+    public static func label(forTask task: String) -> String {
+        switch task {
+        case "10min": return "十分钟记忆"
+        case "6h": return "六小时汇总"
+        case "daily": return "日报"
+        case "weekly": return "周报"
+        case "narrative-grouping": return "活动归属"
+        case "narrative": return "活动整理"
+        default: return task
+        }
+    }
+
     public var taskLabel: String {
-        let label: String
-        switch task { case "10min": label = "十分钟记忆"; case "6h": label = "六小时汇总"
-        case "daily": label = "日报"; case "weekly": label = "周报"
-        case "narrative-grouping": label = "活动归属"
-        case "narrative": label = "活动整理"; default: label = task }
+        let label = Self.label(forTask: task)
         if retryOf != nil { return "加长重试 · " + label }
         return fallbackOf != nil ? "降级 · " + label : label
     }

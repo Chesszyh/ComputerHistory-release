@@ -5,8 +5,6 @@ import ComputerHistoryCore
 
 struct ReportsPane: View {
     @ObservedObject var model: StatusModel
-    @State private var exportMaterial = false
-    @State private var exportFormat = "md"
 
     private var stepComponent: Calendar.Component {
         model.reportKind == .daily ? .day : .weekOfYear
@@ -105,7 +103,7 @@ struct ReportsPane: View {
                 }
             }
             .disabled(model.reportBusy)
-            HStack {
+            HStack(spacing: DesignTokens.Spacing.sm) {
                 Button(model.reportText.isEmpty ? "生成报告" : "重新生成") { model.generateReport() }
                     .disabled(model.reportBusy || model.reportLoading)
                     .accessibilityIdentifier("report-generate")
@@ -116,9 +114,33 @@ struct ReportsPane: View {
                 if model.reportGenerating {
                     Button("停止生成") { model.cancelReportGeneration() }
                         .accessibilityIdentifier("report-cancel")
+                } else if model.reportBusy {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Menu("更多") {
+                        Button("复制给 AI 的材料") { model.copyReport(material: true) }
+                            .disabled(model.reportBusy || model.reportLoading)
+                        Divider()
+                        Button("导出报告 (Markdown)…") { save(material: false, format: "md") }
+                            .disabled(model.reportText.isEmpty)
+                        Button("导出报告 (TXT)…") { save(material: false, format: "txt") }
+                            .disabled(model.reportText.isEmpty)
+                        Divider()
+                        Button("导出活动材料 (Markdown)…") { save(material: true, format: "md") }
+                        Button("导出活动材料 (TXT)…") { save(material: true, format: "txt") }
+                    }
+                    .fixedSize()
+                    .disabled(model.reportBusy || model.reportLoading)
+                    .accessibilityIdentifier("report-more-actions")
                 }
-                if model.reportBusy { ProgressView().controlSize(.small) }
             }.controlSize(.small)
+
+            if let error = model.reportError {
+                ScrollView { Text(error).foregroundStyle(.red).textSelection(.enabled) }.frame(maxHeight: 65)
+            } else if let message = model.reportMessage {
+                Text(message).foregroundStyle(.secondary)
+            }
+
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
                     if model.reportKind == .weekly {
@@ -130,8 +152,8 @@ struct ReportsPane: View {
                             .accessibilityIdentifier("report-weekly-range")
                     }
                     if model.reportText.isEmpty {
-                        Text(model.reportLoading ? "正在读取报告…" : model.reportBusy ? "正在准备报告…" : "尚无报告。可直接复制活动材料，或生成报告。")
-                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                        Text(model.reportLoading ? "正在读取报告…" : model.reportBusy ? "正在准备报告…" : "尚无报告。可从「更多」复制活动材料，或点击「生成报告」。")
+                            .font(DesignTokens.Typography.footnote).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(10)
                     } else {
                         ReportDocument(text: model.reportText).textSelection(.enabled).padding(8)
@@ -141,34 +163,17 @@ struct ReportsPane: View {
             }
             .background(Color.primary.opacity(0.03))
             .clipShape(RoundedRectangle(cornerRadius: 8))
-            Button("复制给 AI 的材料") { model.copyReport(material: true) }
-                .disabled(model.reportBusy || model.reportLoading)
-                .accessibilityIdentifier("report-copy-material")
-            HStack {
-                Picker("导出", selection: $exportMaterial) {
-                    Text("报告").tag(false); Text("活动材料").tag(true)
-                }.labelsHidden()
-                Picker("格式", selection: $exportFormat) { Text("Markdown").tag("md"); Text("TXT").tag("txt") }
-                    .labelsHidden()
-                Button("导出…", action: save)
-                    .disabled(model.reportBusy || model.reportLoading || (!exportMaterial && model.reportText.isEmpty))
-            }.controlSize(.small)
-                if let error = model.reportError {
-                    ScrollView { Text(error).foregroundStyle(.red).textSelection(.enabled) }.frame(maxHeight: 65)
-                } else if let message = model.reportMessage {
-                    Text(message).foregroundStyle(.secondary)
-                }
             }
-            .font(.system(size: 11))
+            .font(DesignTokens.Typography.footnote)
             .padding(14)
         }
     }
 
-    private func save() {
+    private func save(material: Bool, format: String) {
         let panel = NSSavePanel()
-        panel.allowedContentTypes = [exportFormat == "txt" ? .plainText : UTType(filenameExtension: "md") ?? .plainText]
-        panel.nameFieldStringValue = ReportPeriod(kind: model.reportKind, date: model.reportDate).id + (exportMaterial ? "-material" : "") + "." + exportFormat
-        if panel.runModal() == .OK, let url = panel.url { model.saveReport(to: url, material: exportMaterial) }
+        panel.allowedContentTypes = [format == "txt" ? .plainText : UTType(filenameExtension: "md") ?? .plainText]
+        panel.nameFieldStringValue = ReportPeriod(kind: model.reportKind, date: model.reportDate).id + (material ? "-material" : "") + "." + format
+        if panel.runModal() == .OK, let url = panel.url { model.saveReport(to: url, material: material) }
     }
 }
 

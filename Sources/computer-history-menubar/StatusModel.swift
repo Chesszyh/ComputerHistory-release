@@ -211,6 +211,55 @@ final class StatusModel: ObservableObject {
     @Published var permissionBusy = false
     @Published var permissionMessage: String?
     private var setupWindow: NSWindow?
+    private var settingsWindow: NSWindow?
+    private var savedSummaryDraft: String = ""
+    private var savedTimelineMode: SummarySettings.TimelineMode = .continuous
+    private var savedBackupEnabled: Bool = false
+    private var savedBackupRepository: String = ""
+    private var savedCollectorDraft: CollectorSettingsDraft = CollectorSettingsDraft()
+
+    func hasUnsavedChanges(in tab: SettingsTab) -> Bool {
+        switch tab {
+        case .timeline:
+            return timelineSettingsLoaded && timelineMode != savedTimelineMode
+        case .prompts:
+            return summaryDraft != savedSummaryDraft
+        case .collector:
+            return collectorConfigurationLoaded && collectorDraft != savedCollectorDraft
+        case .backup:
+            return backupLoaded && (backupEnabled != savedBackupEnabled || backupRepository != savedBackupRepository)
+        case .model, .routing, .access:
+            return false
+        }
+    }
+
+    func openSettingsWindow(tab: SettingsTab? = nil) {
+        loadSummaryDraft()
+        loadTimelineSettings()
+        loadConfigurationDrafts()
+        if let tab { settingsTab = tab }
+        if let settingsWindow {
+            settingsWindow.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        let contentSize = NSSize(width: 660, height: 540)
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: contentSize),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "设置"
+        window.isReleasedWhenClosed = false
+        window.contentMinSize = NSSize(width: 600, height: 460)
+        window.contentViewController = NSHostingController(rootView: SettingsWindowView(model: self))
+        window.setContentSize(contentSize)
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        settingsWindow = window
+        NSApp.activate(ignoringOtherApps: true)
+    }
 
     func openPermissionSetup() {
         if let setupWindow { setupWindow.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); return }
@@ -281,8 +330,7 @@ final class StatusModel: ObservableObject {
     }
 
     func openAccessSettings() {
-        settingsTab = .access
-        openSummarySettings()
+        openSettingsWindow(tab: .access)
     }
 
     func finishPermissionSetup() {
@@ -643,6 +691,7 @@ final class StatusModel: ObservableObject {
         do {
             let settings = try BackupSettings.load(root: root)
             backupRepository = settings?.repository ?? ""; backupEnabled = settings?.enabled ?? false
+            savedBackupRepository = backupRepository; savedBackupEnabled = backupEnabled
             effectiveBackupEnabled = backupEnabled; backupLoaded = true
             let status = BackupStatus.load(root: root)
             backupMessage = status.error ?? status.lastSuccess.map { "最近备份：" + $0.formatted(date: .abbreviated, time: .shortened) } ?? "尚无成功备份"
@@ -658,6 +707,7 @@ final class StatusModel: ObservableObject {
                 try BackupSettings(repository: backupRepository.trimmingCharacters(in: .whitespacesAndNewlines), enabled: backupEnabled).save(root: root)
             }
             effectiveBackupEnabled = backupEnabled
+            savedBackupRepository = backupRepository; savedBackupEnabled = backupEnabled
             reportMessage = backupEnabled ? "已启用每日私有备份" : "GitHub 备份已关闭"
             reportError = nil
         } catch { reportError = String(describing: error) }
@@ -1047,6 +1097,7 @@ final class StatusModel: ObservableObject {
         } catch { modelSettingsError = fileFeedback(error, file: "model.json") }
         do {
             collectorDraft = CollectorSettingsDraft(try CollectorConfig.load(rootDirectory: root))
+            savedCollectorDraft = collectorDraft
             collectorConfigurationLoaded = true
         }
         catch { collectorSettingsError = fileFeedback(error, file: "config.json") }
@@ -1302,6 +1353,7 @@ final class StatusModel: ObservableObject {
         do {
             let config = try collectorDraft.value()
             try config.jsonData().write(to: CollectorConfig.fileURL(rootDirectory: root), options: .atomic)
+            savedCollectorDraft = collectorDraft
             collectorSettingsError = nil
             collectorSettingsMessage = "已保存；运行中的采集器会自动读取"
         } catch { collectorSettingsError = fileFeedback(error, file: "config.json", saving: true); collectorSettingsMessage = nil }
@@ -1310,9 +1362,13 @@ final class StatusModel: ObservableObject {
     func loadSummaryDraft() {
         summaryMessage = nil
         summarySettingsError = nil
-        do { summaryDraft = try SummarySettings.load(root: root)[summaryStage] }
+        do {
+            summaryDraft = try SummarySettings.load(root: root)[summaryStage]
+            savedSummaryDraft = summaryDraft
+        }
         catch {
             summaryDraft = ""
+            savedSummaryDraft = ""
             summarySettingsError = String(describing: error)
         }
     }
@@ -1322,6 +1378,7 @@ final class StatusModel: ObservableObject {
         timelineSettingsError = nil
         do {
             timelineMode = try SummarySettings.load(root: root).timelineMode
+            savedTimelineMode = timelineMode
             timelineSettingsLoaded = true
         } catch { timelineSettingsError = fileFeedback(error, file: "summary.json") }
     }
@@ -1332,6 +1389,7 @@ final class StatusModel: ObservableObject {
             var settings = try SummarySettings.load(root: root)
             settings.timelineMode = timelineMode
             try settings.save(root: root)
+            savedTimelineMode = timelineMode
             timelineSettingsError = nil
             timelineSettingsMessage = "模式已保存"
             showsTimelineRecalculation = true
@@ -1377,6 +1435,7 @@ final class StatusModel: ObservableObject {
             var settings = try SummarySettings.load(root: root)
             settings[summaryStage] = summaryDraft
             try settings.save(root: root)
+            savedSummaryDraft = summaryDraft
             summarySettingsError = nil
             summaryMessage = "已保存，后续生成任务生效"
         } catch { summarySettingsError = fileFeedback(error, file: "summary.json", saving: true); summaryMessage = nil }

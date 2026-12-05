@@ -285,7 +285,7 @@ struct SettingsRegression {
         window.contentView = deletionHost
         window.setContentSize(NSSize(width: 380, height: deletionHost.fittingSize.height))
         settle()
-        click(NSPoint(x: 40, y: window.contentLayoutRect.height - 18))
+        click(NSPoint(x: 40, y: 16))
         settle()
         precondition(try! TimelineDeletions.load(root: root).ids.contains(deletionItem.deletionID), "Rendered delete button must persist deletion")
         RunLoop.main.run(until: Date().addingTimeInterval(0.5))
@@ -402,16 +402,11 @@ struct SettingsRegression {
         window.setContentSize(NSSize(width: 380, height: max(110, row.fittingSize.height)))
         settle()
         nativeTestClick(window: window, point: NSPoint(x: 140, y: window.contentLayoutRect.height - 28))
-        RunLoop.main.run(until: Date().addingTimeInterval(NSEvent.doubleClickInterval + 0.2))
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
         precondition(NSPasteboard.general.string(forType: .string)?.contains(continuousItems[0].title) == true,
-            "Single click must copy the final summary")
-        NSPasteboard.general.clearContents(); NSPasteboard.general.setString("DOUBLE_CLICK_SENTINEL", forType: .string)
-        nativeTestClick(window: window, point: NSPoint(x: 140, y: window.contentLayoutRect.height - 28))
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-        nativeTestClick(window: window, point: NSPoint(x: 140, y: window.contentLayoutRect.height - 28), clickCount: 2)
-        RunLoop.main.run(until: Date().addingTimeInterval(NSEvent.doubleClickInterval + 0.2))
-        precondition(model.editingSummary?.id == continuousItems[0].id, "Double click must open editing")
-        precondition(NSPasteboard.general.string(forType: .string) == "DOUBLE_CLICK_SENTINEL", "Double click must not run the single-copy action")
+            "Single click must copy the final summary immediately without double-click delay")
+        model.editSummary(continuousItems[0])
+        precondition(model.editingSummary?.id == continuousItems[0].id, "Explicit edit action must open editing")
         model.editedTitle = "个人标题"; model.editedSummary = "个人概述"; model.saveSummaryEdit(); settle(); settle()
         precondition(try! Data(contentsOf: orderedSources[0].fileURL) == originalSources[0])
         precondition(try! Data(contentsOf: orderedSources[1].fileURL) == originalSources[1])
@@ -457,6 +452,14 @@ struct SettingsRegression {
         settle(); settle()
         try snapshot("permissions")
         precondition(model.settingsTab == .access)
+        stage("standalone settings window and unsaved detection")
+        model.summaryDraft += " 变更"
+        precondition(model.hasUnsavedChanges(in: .prompts), "Prompt edit must mark unsaved changes")
+        model.openSettingsWindow(tab: .timeline)
+        settle()
+        let settingsWindow = NSApplication.shared.windows.first { $0.title == "设置" }
+        precondition(settingsWindow != nil && settingsWindow!.isVisible, "Standalone settings window must open")
+        settingsWindow?.close()
         print("PASS: full-row request disclosure, native model/collector editing, model-group persistence and swap, rendered summary deletion and trash restoration, timeline mode and scoped recalculation, cancellation, native summary editing, selected copy, save buttons, validation, and malformed-file preservation")
     }
 }

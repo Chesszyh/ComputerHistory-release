@@ -29,7 +29,7 @@ private func serviceURL(_ text: String, label: String) throws -> URL {
     return url
 }
 
-public struct PricingDraft: Sendable {
+public struct PricingDraft: Sendable, Equatable {
     public var currency = "CNY"
     public var input = "0"
     public var cachedInput = "0"
@@ -54,7 +54,7 @@ public struct PricingDraft: Sendable {
     }
 }
 
-public struct ModelSettingsDraft: Sendable {
+public struct ModelSettingsDraft: Sendable, Equatable {
     public var allowInsecureHTTP: Bool
     public var fallbackAllowInsecureHTTP: Bool
     public var baseURL: String
@@ -151,7 +151,7 @@ public struct ModelSettingsDraft: Sendable {
     }
 }
 
-public struct CollectorSettingsDraft: Sendable {
+public struct CollectorSettingsDraft: Sendable, Equatable {
     public var defaultApplications: ObservationPolicy.DefaultBehavior
     public var defaultDomains: ObservationPolicy.DefaultBehavior
     public var allowedApplications: [String]

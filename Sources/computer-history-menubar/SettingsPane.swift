@@ -3,10 +3,137 @@ import AppKit
 import UniformTypeIdentifiers
 import ComputerHistoryCore
 
+struct SettingsWindowView: View {
+    @ObservedObject var model: StatusModel
+    @State private var editingTemplate: ModelTaskTemplate?
+    @State private var pendingTab: StatusModel.SettingsTab?
+
+    private struct SectionGroup: Identifiable {
+        let id: String
+        let title: String
+        let tabs: [(tab: StatusModel.SettingsTab, label: String, icon: String)]
+    }
+
+    private static let groups: [SectionGroup] = [
+        SectionGroup(id: "record", title: "记录", tabs: [
+            (.collector, "采集范围", "record.circle"),
+            (.access, "系统授权", "hand.raised"),
+        ]),
+        SectionGroup(id: "summary", title: "总结", tabs: [
+            (.timeline, "时间线模式", "clock.arrow.circlepath"),
+            (.prompts, "提示词", "text.quote"),
+            (.model, "模型与端点", "cpu"),
+            (.routing, "任务分配", "arrow.triangle.branch"),
+        ]),
+        SectionGroup(id: "general", title: "通用", tabs: [
+            (.backup, "启动与备份", "gearshape"),
+        ]),
+    ]
+
+    var body: some View {
+        Group {
+            if let template = editingTemplate {
+                TaskTemplateForm(draft: template, models: model.modelGroups, templates: model.modelTaskTemplates) {
+                    model.storeTaskTemplate($0)
+                    editingTemplate = nil
+                } cancel: {
+                    editingTemplate = nil
+                }
+            } else {
+                HStack(spacing: 0) {
+                    sidebar
+                        .frame(width: 172)
+                        .background(Color.primary.opacity(0.025))
+
+                    Divider()
+
+                    SettingsTabContent(model: model, editingTemplate: $editingTemplate)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+        }
+        .frame(minWidth: 600, minHeight: 460)
+        .alert(
+            "当前页面有未保存的修改",
+            isPresented: Binding(
+                get: { pendingTab != nil },
+                set: { if !$0 { pendingTab = nil } }
+            )
+        ) {
+            Button("继续编辑", role: .cancel) { pendingTab = nil }
+            Button("放弃修改并切换", role: .destructive) {
+                if let next = pendingTab {
+                    pendingTab = nil
+                    model.settingsTab = next
+                }
+            }
+        } message: {
+            Text("切换页面后，未保存的修改将不会生效。")
+        }
+    }
+
+    private var sidebar: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(Self.groups) { group in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(group.title)
+                            .font(DesignTokens.Typography.captionSemibold)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 10)
+                            .padding(.bottom, 2)
+
+                        ForEach(group.tabs, id: \.tab) { entry in
+                            let selected = model.settingsTab == entry.tab
+                            Button {
+                                selectTab(entry.tab)
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Image(systemName: entry.icon)
+                                        .font(.system(size: 11, weight: .medium))
+                                        .frame(width: 15)
+                                    Text(entry.label)
+                                        .font(DesignTokens.Typography.footnoteMedium)
+                                    Spacer()
+                                    if model.hasUnsavedChanges(in: entry.tab) {
+                                        Circle()
+                                            .fill(Color.orange)
+                                            .frame(width: 5, height: 5)
+                                    }
+                                }
+                                .foregroundStyle(selected ? Color.accentColor : .primary)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(
+                                    RoundedRectangle(cornerRadius: DesignTokens.Radius.sm, style: .continuous)
+                                        .fill(selected ? Color.accentColor.opacity(0.14) : Color.clear)
+                                )
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("settings-sidebar-\(entry.tab)")
+                        }
+                    }
+                }
+            }
+            .padding(10)
+        }
+    }
+
+    private func selectTab(_ next: StatusModel.SettingsTab) {
+        guard next != model.settingsTab else { return }
+        if model.hasUnsavedChanges(in: model.settingsTab) {
+            pendingTab = next
+        } else {
+            model.settingsTab = next
+        }
+    }
+}
+
 struct SummarySettingsPane: View {
     @ObservedObject var model: StatusModel
     @State private var editingTemplate: ModelTaskTemplate?
-    @State private var confirmsTemplateDeletion = false
 
     var body: some View {
         Group {
@@ -26,7 +153,7 @@ struct SummarySettingsPane: View {
 
     private var settingsBody: some View {
         PanelPage(
-            title: "总结提示词与配置",
+            title: "设置",
             backHelp: "返回主面板",
             backIdentifier: "summary-settings-back",
             onBack: { model.showsSummarySettings = false }
@@ -42,20 +169,31 @@ struct SummarySettingsPane: View {
                 .padding(.top, 10)
                 .padding(.bottom, 6)
 
-                Group {
-                    switch model.settingsTab {
-                    case .timeline: timelineEditor
-                    case .prompts: promptEditor
-                    case .model: modelEditor
-                    case .routing: routingEditor
-                    case .collector: collectorEditor
-                    case .backup: backupEditor
-                    case .access: PermissionSetupPane(model: model, embedded: true)
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                SettingsTabContent(model: model, editingTemplate: $editingTemplate)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+    }
+}
+
+struct SettingsTabContent: View {
+    @ObservedObject var model: StatusModel
+    @Binding var editingTemplate: ModelTaskTemplate?
+    @State private var confirmsTemplateDeletion = false
+
+    var body: some View {
+        Group {
+            switch model.settingsTab {
+            case .timeline: timelineEditor
+            case .prompts: promptEditor
+            case .model: modelEditor
+            case .routing: routingEditor
+            case .collector: collectorEditor
+            case .backup: backupEditor
+            case .access: PermissionSetupPane(model: model, embedded: true)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var timelineEditor: some View {
@@ -95,6 +233,11 @@ struct SummarySettingsPane: View {
             Spacer()
             Divider().opacity(0.4)
             HStack {
+                if model.hasUnsavedChanges(in: .timeline) {
+                    Text("有未保存的修改")
+                        .font(DesignTokens.Typography.caption)
+                        .foregroundStyle(.orange)
+                }
                 Spacer()
                 Button("保存模式…") { model.saveTimelineSettings() }
                     .buttonStyle(.borderedProminent).controlSize(.small)
@@ -155,6 +298,12 @@ struct SummarySettingsPane: View {
 
                 Spacer()
 
+                if model.hasUnsavedChanges(in: .prompts) {
+                    Text("有未保存的修改")
+                        .font(DesignTokens.Typography.caption)
+                        .foregroundStyle(.orange)
+                }
+
                 Button("保存 (⌘S)") { model.saveSummaryDraft() }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
@@ -176,6 +325,16 @@ struct SummarySettingsPane: View {
         VStack(alignment: .leading, spacing: 10) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
+                    SettingsCard("菜单栏启动") {
+                        ToggleRow(
+                            title: "登录时启动菜单栏",
+                            subtitle: model.loginItemEnabled
+                                ? "已登记为登录项"
+                                : "开机登录系统时自动启动菜单栏",
+                            isOn: Binding(
+                                get: { model.loginItemEnabled },
+                                set: { model.setLoginItem($0) }))
+                    }
                     SettingsCard("GitHub 私有备份") {
                         Toggle("启用每日备份", isOn: $model.backupEnabled).accessibilityIdentifier("backup-enabled")
                         SettingsField("私有仓库", text: $model.backupRepository, placeholder: "owner/repository", id: "backup-repository")
@@ -188,7 +347,13 @@ struct SummarySettingsPane: View {
                 }.padding(14)
             }
             feedback(error: model.reportError, message: model.reportMessage)
+                .padding(.horizontal, 14)
             HStack {
+                if model.hasUnsavedChanges(in: .backup) {
+                    Text("有未保存的修改")
+                        .font(DesignTokens.Typography.caption)
+                        .foregroundStyle(.orange)
+                }
                 Spacer()
                 Button("保存 (⌘S)") { model.saveBackupSettings() }.buttonStyle(.borderedProminent)
                     .controlSize(.small).disabled(!model.backupLoaded || model.reportBusy)
@@ -312,7 +477,7 @@ struct SummarySettingsPane: View {
             if let template = model.selectedTaskTemplate {
                 Divider()
                 ForEach(ModelTaskConfiguration.tasks, id: \.self) { task in
-                    templateRouteRow(taskModelLabel(task), id: template.tasks[task]?.groupID ?? template.primaryGroupID)
+                    templateRouteRow(ModelRequest.label(forTask: task), id: template.tasks[task]?.groupID ?? template.primaryGroupID)
                 }
                 Divider()
                 templateRouteRow("全局备用", id: template.fallbackGroupID)
@@ -488,8 +653,14 @@ struct SummarySettingsPane: View {
             VStack(alignment: .leading, spacing: 6) {
                 feedback(error: model.collectorSettingsError, message: model.collectorSettingsMessage)
                 HStack {
-                    Text("运行中的采集器会自动应用新设置。")
-                        .font(.system(size: 10)).foregroundStyle(.tertiary)
+                    if model.hasUnsavedChanges(in: .collector) {
+                        Text("有未保存的修改")
+                            .font(DesignTokens.Typography.caption)
+                            .foregroundStyle(.orange)
+                    } else {
+                        Text("运行中的采集器会自动应用新设置。")
+                            .font(.system(size: 10)).foregroundStyle(.secondary)
+                    }
                     Spacer()
                     Button("保存 (⌘S)") { model.saveCollectorConfiguration() }
                         .buttonStyle(.borderedProminent)
@@ -791,10 +962,6 @@ private struct SettingsCard<Content: View>: View {
     }
 }
 
-private func taskModelLabel(_ task: String) -> String {
-    ["10min": "十分钟记忆", "narrative-grouping": "活动归属", "narrative": "活动概览", "daily": "日报", "weekly": "周报"][task] ?? task
-}
-
 struct TaskTemplateForm: View {
     @State var draft: ModelTaskTemplate
     let models: [ModelGroupDraft]
@@ -853,7 +1020,7 @@ struct TaskTemplateForm: View {
     private func taskRow(_ task: String) -> some View {
         let options = Binding(get: { draft.tasks[task] ?? .init() }, set: { draft.tasks[task] = $0 })
         return VStack(alignment: .leading, spacing: 4) {
-            Picker(taskModelLabel(task), selection: Binding(get: { options.wrappedValue.groupID ?? draft.primaryGroupID }, set: {
+            Picker(ModelRequest.label(forTask: task), selection: Binding(get: { options.wrappedValue.groupID ?? draft.primaryGroupID }, set: {
                 options.wrappedValue.groupID = $0
             })) {
                 ForEach(models) { Text($0.name).tag($0.id) }

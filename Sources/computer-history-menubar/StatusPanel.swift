@@ -271,7 +271,7 @@ struct StatusPanel: View {
                 }
 
                 Button {
-                    model.openSummarySettings()
+                    model.openSettingsWindow()
                 } label: {
                     Label("设置…", systemImage: "gearshape")
                 }
@@ -435,7 +435,7 @@ struct RuntimeStatusPopover: View {
 
                 Button {
                     isPresented = false
-                    model.openSummarySettings()
+                    model.openSettingsWindow()
                 } label: {
                     Label("打开设置…", systemImage: "gearshape")
                         .font(DesignTokens.Typography.captionMedium)
@@ -1197,7 +1197,7 @@ struct SummaryDetails: View {
                 .fill(Color.primary.opacity(0.06))
                 .frame(height: 1)
 
-            DetailLine("层级", item.isNarrative ? "活动整理" : "记忆层（原始记录）")
+            DetailLine("层级", item.isNarrative ? "活动整理" : "十分钟记忆")
             if item.coveredCount > 1, item.endTimestamp > item.timestamp {
                 DetailLine("来源时段", fullTime + " – " + Self.fullTimeFormatter.string(from: item.endTimestamp))
             } else {
@@ -1774,8 +1774,8 @@ struct ModelUsagePane: View {
         ) {
             ZStack(alignment: .topLeading) {
                 // 保留列表及其滚动控件，详情返回时继续使用原来的浏览位置。
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 8) {
                         Picker("时段", selection: $model.usageFilter.period) {
                             ForEach(ModelRequestFilter.Period.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                         }
@@ -1793,38 +1793,49 @@ struct ModelUsagePane: View {
                                 ForEach(ModelRequestFilter.Source.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                             }
                         }
-                        .font(.system(size: 11))
-                        if model.usageLoaded {
-                            totals(filter.period.rawValue, records: filteredRequests)
-                            Text("仅统计模型请求，包含补齐、重试和降级；本地整理不产生请求。费用按请求时的单价估算。")
-                                .font(.system(size: 10)).foregroundStyle(.tertiary)
-                            if filteredRequests.isEmpty {
-                                Text("这个范围内暂无请求")
-                                    .font(.system(size: 12)).foregroundStyle(.secondary)
-                                    .padding(.vertical, 16)
+                        .font(DesignTokens.Typography.footnote)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.top, 12)
+
+                    Divider().opacity(0.4)
+
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 12) {
+                            if model.usageLoaded {
+                                totals(filter.period.rawValue, records: filteredRequests)
+                                Text("仅统计模型请求，包含补齐、重试和降级；本地整理不产生请求。费用按请求时的单价估算。")
+                                    .font(DesignTokens.Typography.caption).foregroundStyle(.secondary)
+                                if filteredRequests.isEmpty {
+                                    Text("这个范围内暂无请求")
+                                        .font(DesignTokens.Typography.body).foregroundStyle(.secondary)
+                                        .padding(.vertical, 16)
+                                }
+                            } else {
+                                ProgressView("正在加载用量").controlSize(.small)
                             }
-                        } else {
-                            ProgressView("正在加载用量").controlSize(.small)
-                        }
-                        if let error = model.requestError { Text(error).foregroundStyle(.red) }
-                        ForEach(requestDays, id: \.self) { day in
-                            Text(day).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
-                            ForEach(tasks(on: day), id: \.self) { task in
-                                ModelRequestGroup(records: requests(on: day, task: task), groupID: day + "-" + task, model: model)
+                            if let error = model.requestError { Text(error).foregroundStyle(.red) }
+                            ForEach(requestDays, id: \.self) { day in
+                                Text(day).font(DesignTokens.Typography.footnoteSemibold).foregroundStyle(.secondary)
+                                ForEach(tasks(on: day), id: \.self) { task in
+                                    ModelRequestGroup(records: requests(on: day, task: task), groupID: day + "-" + task, model: model)
+                                }
                             }
                         }
-                    }.frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 14)
+                        .padding(.bottom, 14)
+                    }
                 }
                 .opacity(model.requestDetail == nil ? 1 : 0)
                 .allowsHitTesting(model.requestDetail == nil)
                 .accessibilityHidden(model.requestDetail != nil)
                 if let request = model.requestDetail {
-                    ScrollView { requestBody(request).frame(maxWidth: .infinity, alignment: .leading) }
+                    ScrollView { requestBody(request).frame(maxWidth: .infinity, alignment: .leading).padding(14) }
                         .id(request.id)
                 }
             }
-            .font(.system(size: 11))
-            .padding(14)
+            .font(DesignTokens.Typography.footnote)
         }
     }
 
@@ -2095,15 +2106,7 @@ struct ModelRequestGroup: View {
     }
 
     private var taskLabel: String {
-        switch records.first?.task {
-        case "10min": return "十分钟记忆"
-        case "6h": return "六小时汇总"
-        case "narrative": return "活动整理"
-        case "narrative-grouping": return "活动归属"
-        case "daily": return "日报"
-        case "weekly": return "周报"
-        default: return records.first?.task ?? "请求"
-        }
+        records.first.map { ModelRequest.label(forTask: $0.task) } ?? "请求"
     }
 }
 
