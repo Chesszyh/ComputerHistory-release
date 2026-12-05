@@ -1,0 +1,14 @@
+Tests/ComputerHistoryCoreTests/ViewWiringTests.swift
+  h_a0b60935de1168 64-65,67-68,70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "400860eca4c7a7968799c9b1c99a7a34a85c6658",
+  "prompts": {},
+  "humans": {
+    "h_a0b60935de1168": {
+      "author": "Chesszyh <chesszyh987@gmail.com>"
+    }
+  }
+}
