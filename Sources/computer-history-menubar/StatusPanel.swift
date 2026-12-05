@@ -2241,6 +2241,7 @@ struct SummaryEditPane: View {
                     .accessibilityIdentifier("summary-edit-title")
                 Text("内容").font(DesignTokens.Typography.footnote).foregroundStyle(.secondary)
                 TextEditor(text: $model.editedSummary).font(DesignTokens.Typography.body)
+                    .frame(minHeight: 120, maxHeight: .infinity)
                     .padding(4).background(Color.primary.opacity(0.035))
                     .clipShape(RoundedRectangle(cornerRadius: 6))
                     .accessibilityIdentifier("summary-edit-body")
