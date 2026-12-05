@@ -1,0 +1,22 @@
+CONTRIBUTING.md
+  h_a0b60935de1168 44,153
+README.md
+  h_a0b60935de1168 7,15,99
+docs/collector.md
+  h_a0b60935de1168 52,192,203,226,245,255,257,261,265,269
+docs/distribution.md
+  h_a0b60935de1168 9
+scripts/test-menubar-settings.swift
+  h_a0b60935de1168 362-371
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ff6be1ceed5e36479c2f3c1547e05c884126ae43",
+  "prompts": {},
+  "humans": {
+    "h_a0b60935de1168": {
+      "author": "Chesszyh <chesszyh987@gmail.com>"
+    }
+  }
+}
