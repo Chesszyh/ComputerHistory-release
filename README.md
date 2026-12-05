@@ -4,7 +4,7 @@
 
 > TODO：项目实际演示、README等文档去除GPT味 <br>
 > 核心开发动力：想看看自己每天玩电脑的时间都浪费在哪里了呀，好让AI大人视奸和鞭策我呀 <br>
-> 以下均由deepseek-v4.1-flash, gpt-6.1-sol/6.1-astra/6.2-sol, gemini-3.8-flash等编写，开发周期比较长了我也记不清都哪些模型改过文档了，也许我需要一个agent git blame
+> 本项目由Deepseek-v4.1-flash(dsh), GPT-6.1-sol/6.1-astra/6.2-sol/6.2-astra(codex), Gemini-3.8-flash/4-Neon, Claude-Opus-5.5(Antigravity)等合作开发
 
 ---
 
@@ -12,13 +12,7 @@ macOS 本地活动记录工具。通过 Accessibility（辅助功能，简称 AX
 
 ## 界面演示
 
-| 主界面 | 历史活动时间线 | 日报 |
-| --- | --- | --- |
-| <img src="docs/images/main-panel.png" alt="主界面的采集状态、用量和报表入口" width="240"> | <img src="docs/images/activity-details.png" alt="按时段排列的活动摘要与应用图标" width="240"> | <img src="docs/images/daily-report.png" alt="日报与周报切换、日期选择和日报标题" width="240"> |
-
-| 模型与端点 | 按任务分配 |
-| --- | --- |
-| <img src="docs/images/model-endpoint.png" alt="配置模型服务端点、认证和模型列表" width="300"> | <img src="docs/images/task-routing.png" alt="按任务分配模板及全局备用模型" width="300"> |
+<img src="docs/images/menubar-overview.jpg" alt="菜单栏主面板与运行状态浮层，展示实时活动、历史时间线、积压状态与快捷控制" width="520">
 
 ## 使用前了解
 
@@ -102,7 +96,7 @@ python3 scripts/test-process-control.py "$bin_dir/computer-history"
 
 已配置模型时，生成任务会向所选模型发送活动材料。可用 `--no-model` 禁用模型请求。菜单栏的“总结用量与费用”可查看每次请求的实际输入、输出、token 用量和费用估算。备用模型、失败重试和计费规则见[模型与用量配置](docs/collector.md#模型与用量配置)。
 
-用量页支持今天、昨天、本周（周一起）和本月筛选，并可选择任务类型及主模型／降级请求。合计随筛选范围变化，请求按日期和任务分组展开。详情先显示模型输出，原始来源、系统提示词和原始输入默认折叠。分组和请求详情的折叠标题整行可点击展开，查看请求详情后返回保留展开状态和浏览位置。菜单栏“设置 → 总结提示词与配置”提供提示词、模型和采集表单；配置文件编辑位于高级选项，生效方式见[模型与用量配置](docs/collector.md#模型与用量配置)。
+用量页支持今天、昨天、本周（周一起）和本月筛选，筛选器固定在顶部，并可选择任务类型及主模型／降级请求。合计随筛选范围变化，请求按日期和任务分组展开。详情先显示模型输出，原始来源、系统提示词和原始输入默认折叠。分组和请求详情的折叠标题整行可点击展开，查看请求详情后返回保留展开状态和浏览位置。独立设置窗口（`⌘,`）提供采集范围、系统授权、时间线模式、提示词、模型与端点、任务分配及启动与备份表单；配置文件编辑位于高级选项，生效方式见[模型与用量配置](docs/collector.md#模型与用量配置)。
 
 ## 文档
 

@@ -41,7 +41,7 @@ python3 scripts/test-token-optimization.py .build/debug/computer-history
 python3 scripts/test-token-optimization.py .build/release/computer-history
 ```
 
-大数据基准为显式入口，创建并回收约 1.5 GiB 的合成事件；比较完整状态读取与托盘首次、重复加载的耗时，并断言事件读取字节和记忆解析次数。
+大数据基准为显式入口，创建并回收约 1.5 GiB 的合成事件；比较完整状态读取与菜单栏首次、重复加载的耗时，并断言事件读取字节和记忆解析次数。
 
 ```bash
 COMPUTER_HISTORY_TRAY_BENCHMARK=1 swift test -c release --filter TraySnapshotLoaderTests.testLargeHistoryBenchmark
@@ -150,7 +150,7 @@ ActivityWatch 常规测试使用模拟接口，验证本机数据桶选择、过
 
 `VERSION` 可使用三段版本，或带 `-alpha.N`、`-beta.N`、`-rc.N` 的候选版本。发布入口根据版本自动设置预发布，候选版不会标为最新正式版。已有本机运行实例时，测试使用独立的 `--scratch-path .build/verification`，避免测试构建替换运行程序；对应程序位置可用同一 scratch 路径的 `swift build --show-bin-path` 查询。
 
-`ActivityGroupingTests` 覆盖片段完整认领、中断关系、来源修订约束与最终摘要覆盖。原生设置回归通过真实单击和双击验证复制与编辑互斥，并检查连续模式编辑和任务纠错；源记忆保持逐字不变。
+`ActivityGroupingTests` 覆盖片段完整认领、中断关系、来源修订约束与最终摘要覆盖。原生设置回归通过真实单击验证立即复制，并检查连续模式编辑、任务纠错与独立设置窗口；源记忆保持逐字不变。
 
 ## 应用安装与密钥助手验证
 
