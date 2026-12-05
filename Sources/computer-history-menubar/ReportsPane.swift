@@ -8,6 +8,28 @@ struct ReportsPane: View {
     @State private var exportMaterial = false
     @State private var exportFormat = "md"
 
+    private var stepComponent: Calendar.Component {
+        model.reportKind == .daily ? .day : .weekOfYear
+    }
+
+    private var canStepForward: Bool {
+        guard let next = Calendar.current.date(byAdding: stepComponent, value: 1, to: model.reportDate) else { return false }
+        return ReportPeriod(kind: model.reportKind, date: next).start <= Date()
+    }
+
+    private var isCurrentPeriod: Bool {
+        let current = ReportPeriod(kind: model.reportKind, date: Date())
+        let selected = ReportPeriod(kind: model.reportKind, date: model.reportDate)
+        return current.id == selected.id
+    }
+
+    private func shiftPeriod(_ delta: Int) {
+        guard let target = Calendar.current.date(byAdding: stepComponent, value: delta, to: model.reportDate) else { return }
+        if delta > 0, ReportPeriod(kind: model.reportKind, date: target).start > Date() { return }
+        model.reportDate = target
+        model.loadReports()
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -26,12 +48,7 @@ struct ReportsPane: View {
                 }.labelsHidden().pickerStyle(.segmented)
 
                 HStack(spacing: 3) {
-                    Button {
-                        if let prev = Calendar.current.date(byAdding: .day, value: -1, to: model.reportDate) {
-                            model.reportDate = prev
-                            model.loadReports()
-                        }
-                    } label: {
+                    Button { shiftPeriod(-1) } label: {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(.secondary)
@@ -42,20 +59,16 @@ struct ReportsPane: View {
                             )
                     }
                     .buttonStyle(.plain)
-                    .help("前一天")
+                    .help(model.reportKind == .daily ? "前一天" : "上一周")
+                    .accessibilityIdentifier("report-prev-period")
 
                     ReportDateField(date: Binding(get: { model.reportDate }, set: { model.reportDate = $0; model.loadReports() }))
                         .fixedSize()
 
-                    Button {
-                        if let next = Calendar.current.date(byAdding: .day, value: 1, to: model.reportDate), next <= Date() {
-                            model.reportDate = next
-                            model.loadReports()
-                        }
-                    } label: {
+                    Button { shiftPeriod(1) } label: {
                         Image(systemName: "chevron.right")
                             .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(Calendar.current.isDateInToday(model.reportDate) ? .tertiary : .secondary)
+                            .foregroundStyle(canStepForward ? .secondary : .tertiary)
                             .frame(width: 20, height: 20)
                             .background(
                                 RoundedRectangle(cornerRadius: DesignTokens.Radius.xs, style: .continuous)
@@ -63,11 +76,12 @@ struct ReportsPane: View {
                             )
                     }
                     .buttonStyle(.plain)
-                    .disabled(Calendar.current.isDateInToday(model.reportDate))
-                    .help("后一天")
+                    .disabled(!canStepForward)
+                    .help(model.reportKind == .daily ? "后一天" : "下一周")
+                    .accessibilityIdentifier("report-next-period")
 
-                    if !Calendar.current.isDateInToday(model.reportDate) {
-                        Button("今天") {
+                    if !isCurrentPeriod {
+                        Button(model.reportKind == .daily ? "今天" : "本周") {
                             model.reportDate = Date()
                             model.loadReports()
                         }
@@ -75,7 +89,7 @@ struct ReportsPane: View {
                         .font(DesignTokens.Typography.captionMedium)
                         .foregroundStyle(Color.accentColor)
                         .padding(.horizontal, 2)
-                        .help("回到今天")
+                        .help(model.reportKind == .daily ? "回到今天" : "回到本周")
                     }
                 }
             }
@@ -95,13 +109,24 @@ struct ReportsPane: View {
                 if model.reportBusy { ProgressView().controlSize(.small) }
             }.controlSize(.small)
             ScrollView {
-                if model.reportText.isEmpty {
-                    Text(model.reportLoading ? "正在读取报告…" : model.reportBusy ? "正在准备报告…" : "尚无报告。可直接复制活动材料，或生成报告。")
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(10)
-                } else {
-                    ReportDocument(text: model.reportText).textSelection(.enabled).padding(8)
+                VStack(alignment: .leading, spacing: 6) {
+                    if model.reportKind == .weekly {
+                        Text(ReportPeriod(kind: .weekly, date: model.reportDate).title)
+                            .font(DesignTokens.Typography.captionMedium)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 10)
+                            .padding(.top, 8)
+                            .accessibilityIdentifier("report-weekly-range")
+                    }
+                    if model.reportText.isEmpty {
+                        Text(model.reportLoading ? "正在读取报告…" : model.reportBusy ? "正在准备报告…" : "尚无报告。可直接复制活动材料，或生成报告。")
+                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(10)
+                    } else {
+                        ReportDocument(text: model.reportText).textSelection(.enabled).padding(8)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .background(Color.primary.opacity(0.03))
             .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -135,31 +160,62 @@ struct ReportsPane: View {
     }
 }
 
-private struct ReportDateField: NSViewRepresentable {
+private struct ReportDateField: View {
     @Binding var date: Date
+    @State private var showsPicker = false
 
-    func makeCoordinator() -> Coordinator { Coordinator(date: $date) }
+    private static let formatter: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = .autoupdatingCurrent
+        f.dateFormat = "yyyy MM dd"
+        return f
+    }()
 
-    func makeNSView(context: Context) -> NSDatePicker {
-        let picker = NSDatePicker()
-        picker.datePickerStyle = .textField
-        picker.datePickerElements = .yearMonthDay
-        picker.setAccessibilityLabel("日期")
-        picker.target = context.coordinator
-        picker.action = #selector(Coordinator.changed(_:))
-        return picker
+    private var labelText: String {
+        Self.formatter.string(from: date)
     }
 
-    func updateNSView(_ picker: NSDatePicker, context: Context) {
-        context.coordinator.date = $date
-        picker.maxDate = Date()
-        if picker.dateValue != date { picker.dateValue = date }
-    }
-
-    @MainActor final class Coordinator: NSObject {
-        var date: Binding<Date>
-        init(date: Binding<Date>) { self.date = date }
-        @objc func changed(_ picker: NSDatePicker) { date.wrappedValue = picker.dateValue }
+    var body: some View {
+        Button {
+            showsPicker.toggle()
+        } label: {
+            Text(labelText)
+                .font(DesignTokens.Typography.monoCaption)
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 7)
+                .frame(height: 20)
+                .background(
+                    RoundedRectangle(cornerRadius: DesignTokens.Radius.xs, style: .continuous)
+                        .fill(Color.primary.opacity(0.05))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: DesignTokens.Radius.xs, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+                        )
+                )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("日期")
+        .accessibilityValue(labelText)
+        .accessibilityIdentifier("report-date-field")
+        .popover(isPresented: $showsPicker, arrowEdge: .bottom) {
+            DatePicker(
+                "选择日期",
+                selection: Binding(
+                    get: { date },
+                    set: { newDate in
+                        date = newDate
+                        showsPicker = false
+                    }
+                ),
+                in: ...Date(),
+                displayedComponents: .date
+            )
+            .datePickerStyle(.graphical)
+            .labelsHidden()
+            .padding(10)
+        }
     }
 }
 

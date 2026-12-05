@@ -3,11 +3,15 @@ import ComputerHistoryCore
 
 struct PermissionSetupPane: View {
     @ObservedObject var model: StatusModel
+    var embedded: Bool = false
+
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    Text("欢迎使用 ComputerHistory").font(.title2.weight(.semibold))
+                VStack(alignment: .leading, spacing: 16) {
+                    if !embedded {
+                        Text("欢迎使用 ComputerHistory").font(.title2.weight(.semibold))
+                    }
                     Text("允许记录应用界面和操作后，即可开始本地活动记录。")
                         .font(.callout).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -39,33 +43,51 @@ struct PermissionSetupPane: View {
             HStack {
                 Button("重新检查") { model.refreshPermissions() }
                 if !model.status.process.running {
-                    Button("开始记录") { model.startCollectorFromSetup() }
+                    Button("开始记录") { model.startCollector() }
                         .disabled(model.permissionStatus?.accessibility != true || model.permissionStatus?.inputMonitoring != true)
                         .accessibilityIdentifier("setup-start-collector")
                 }
                 Spacer()
-                Button("完成") { model.finishPermissionSetup() }.buttonStyle(.borderedProminent)
-                    .accessibilityIdentifier("permission-setup-done")
+                if !embedded {
+                    Button("完成") { model.finishPermissionSetup() }.buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("permission-setup-done")
+                }
             }
         }
-        .padding(22)
+        .padding(embedded ? 14 : 22)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .disabled(model.permissionBusy)
         .onAppear { model.refreshPermissions() }
     }
+
     private func permission(_ title: String, detail: String, granted: Bool?, kind: String) -> some View {
-        HStack {
+        HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.headline)
                 Text(detail).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(granted.map { $0 ? "已授权" : "未授权" } ?? "检查中").font(.caption).foregroundStyle(.secondary)
-                .fixedSize()
-            Button("前往授权") { model.refreshPermissions(request: kind) }
-                .fixedSize()
-                .accessibilityIdentifier("permission-" + kind)
+            HStack(spacing: 4) {
+                if let granted {
+                    Image(systemName: granted ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(granted ? Color.green : Color.orange)
+                    Text(granted ? "已授权" : "未授权")
+                        .font(.caption)
+                        .foregroundStyle(granted ? Color.green : Color.orange)
+                } else {
+                    Text("检查中")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .fixedSize()
+            if granted != true {
+                Button("前往授权") { model.refreshPermissions(request: kind) }
+                    .fixedSize()
+                    .accessibilityIdentifier("permission-" + kind)
+            }
         }
     }
 }

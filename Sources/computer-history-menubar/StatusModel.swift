@@ -133,6 +133,8 @@ final class StatusModel: ObservableObject {
     @Published var timelineError: String?
     @Published var showsTrash = false
     @Published private(set) var deletedSummaries: [TimelineDeletions.Record] = []
+    @Published private(set) var lastDeletedRecord: TimelineDeletions.Record?
+    private var deletionUndoTask: Task<Void, Never>?
     @Published var collectorDraft = CollectorSettingsDraft()
     @Published private(set) var modelFailure: String?
     @Published var modelSettingsError: String?
@@ -201,12 +203,22 @@ final class StatusModel: ObservableObject {
         }
     }
 
-    func startCollectorFromSetup() {
+    func startCollector() {
         do {
             try CollectorService.start(executable: commandExecutable, root: root)
             permissionMessage = "后台采集服务已启动"
+            timelineError = nil
             refreshAll()
-        } catch { permissionMessage = String(describing: error) }
+        } catch {
+            let text = String(describing: error)
+            permissionMessage = text
+            timelineError = "启动后台采集服务失败：\(text)"
+        }
+    }
+
+    func openAccessSettings() {
+        settingsTab = .access
+        openSummarySettings()
     }
 
     func finishPermissionSetup() {
@@ -600,6 +612,18 @@ final class StatusModel: ObservableObject {
         if status.inputListening?.enabled == false || status.inputListening?.keyboard == false { return "输入监听异常" }
         if isStalled { return "已停滞" }
         return "采集中"
+    }
+
+    var attention: PanelAttention? {
+        if !status.process.running { return .collectorStopped }
+        if control.recording, !frontIsLoginWindow,
+           let input = status.inputListening, (!input.enabled || !input.keyboard) {
+            return .inputListeningFailed(input.label)
+        }
+        if isStalled { return .stalled }
+        if let error = modelFailure { return .modelFailed(error) }
+        if let error = timelineError { return .timelineError(error) }
+        return nil
     }
 
     var stateColor: StatusColor {
@@ -1136,13 +1160,40 @@ final class StatusModel: ObservableObject {
             try TimelineDeletions.delete(item, root: root)
             expandedRows.remove(item.id)
             timelineError = nil
+            if let record = try? TimelineDeletions.load(root: root).records.first(where: { $0.id == item.deletionID }) {
+                lastDeletedRecord = record
+                deletionUndoTask?.cancel()
+                deletionUndoTask = Task { @MainActor [weak self] in
+                    try? await Task.sleep(nanoseconds: 6_000_000_000)
+                    guard !Task.isCancelled else { return }
+                    if self?.lastDeletedRecord?.id == record.id {
+                        self?.lastDeletedRecord = nil
+                    }
+                }
+            }
             refreshAll()
         } catch { timelineError = "删除总结失败：\(error)" }
+    }
+
+    func undoLastDeletion() {
+        guard let record = lastDeletedRecord else { return }
+        deletionUndoTask?.cancel()
+        lastDeletedRecord = nil
+        restoreSummary(record)
+    }
+
+    func dismissDeletionUndo() {
+        deletionUndoTask?.cancel()
+        lastDeletedRecord = nil
     }
 
     func restoreSummary(_ record: TimelineDeletions.Record) {
         do {
             try TimelineDeletions.restore(id: record.id, root: root, item: record.item)
+            if lastDeletedRecord?.id == record.id {
+                deletionUndoTask?.cancel()
+                lastDeletedRecord = nil
+            }
             timelineError = nil
             refreshAll()
         } catch { timelineError = "恢复总结失败：\(error)" }

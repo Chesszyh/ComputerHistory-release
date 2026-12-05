@@ -252,6 +252,14 @@ struct HistoryRegression {
         detailsModel.copySummary(of: row)
         let groupCopy = NSPasteboard.general.string(forType: .string)!
         precondition(groupCopy.contains("迁移示例项目") && groupCopy.contains("阅读示例论文"), "Copy must retain all folded activities")
+        precondition(detailsModel.attention == .collectorStopped, "Stopped collector must surface collectorStopped attention")
+        let bookingForDelete = detailRows[0]
+        detailsModel.deleteTimelineItem(bookingForDelete)
+        precondition(detailsModel.lastDeletedRecord?.id == bookingForDelete.deletionID, "Delete must offer immediate undo record")
+        detailsModel.undoLastDeletion()
+        precondition(detailsModel.lastDeletedRecord == nil, "Undo must clear undo banner")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        precondition(detailsModel.timelineGroups.flatMap(\.items).contains { $0.id == bookingForDelete.id }, "Undo must restore deleted summary")
         let aside = ActivityFragment.details(files: [memory], activities: activity.sourceIncidental)
         let disclosure = NSHostingView(rootView: IncidentalActivities(details: aside, count: 1, collapsible: true).padding(14).frame(width: 340))
         window.contentView = disclosure

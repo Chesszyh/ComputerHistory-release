@@ -63,6 +63,12 @@ struct StatusPanel: View {
                 .padding(.top, 12)
                 .padding(.bottom, 8)
 
+            if let attention = model.attention {
+                AttentionBanner(attention: attention, model: model)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 8)
+            }
+
             LiveActivityCard(activity: model.liveActivity, relativeLabel: model.relativeLabel)
                 .padding(.horizontal, 14)
                 .padding(.bottom, 10)
@@ -81,15 +87,6 @@ struct StatusPanel: View {
                         }
                         .background(Color.primary.opacity(0.035))
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        if let error = model.modelFailure {
-                            Button { model.showsUsage = true } label: {
-                                Label("总结请求失败：" + error, systemImage: "exclamationmark.circle")
-                                    .font(.system(size: 10)).foregroundStyle(.orange).lineLimit(2)
-                            }.buttonStyle(.plain)
-                        }
-                        if let error = model.timelineError {
-                            Text(error).font(.system(size: 10)).foregroundStyle(.red)
-                        }
                         TimelineHeading(model: model)
                     }
                     // Keep the individual rows in the scroll view's own lazy stack.
@@ -481,6 +478,34 @@ private struct TimelineHeading: View {
                 Spacer()
             }
 
+            if let deleted = model.lastDeletedRecord {
+                HStack(spacing: DesignTokens.Spacing.sm) {
+                    Text("已将「\(deleted.item.title)」移至回收站")
+                        .font(DesignTokens.Typography.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Spacer()
+                    Button("撤销") { model.undoLastDeletion() }
+                        .buttonStyle(.plain)
+                        .font(DesignTokens.Typography.captionMedium)
+                        .foregroundStyle(Color.accentColor)
+                        .accessibilityIdentifier("undo-delete-summary")
+                    Button { model.dismissDeletionUndo() } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("关闭提示")
+                }
+                .padding(.horizontal, DesignTokens.Spacing.sm)
+                .padding(.vertical, DesignTokens.Spacing.sm6)
+                .background(
+                    RoundedRectangle(cornerRadius: DesignTokens.Radius.sm, style: .continuous)
+                        .fill(Color.primary.opacity(0.05))
+                )
+            }
             if model.isSelectingSummaries {
                 selectionBar
             }
@@ -922,8 +947,6 @@ struct SummaryDetails: View {
                 .fill(Color.primary.opacity(0.06))
                 .frame(height: 1)
 
-            Button("删除总结", role: .destructive) { model.deleteTimelineItem(item) }
-                .font(.system(size: 10)).help("从时间线删除；保留原始记录和来源记忆")
             DetailLine("层级", item.isNarrative ? "活动整理" : "记忆层（原始记录）")
             if item.coveredCount > 1, item.endTimestamp > item.timestamp {
                 DetailLine("来源时段", fullTime + " – " + Self.fullTimeFormatter.string(from: item.endTimestamp))
@@ -1040,6 +1063,20 @@ struct SummaryDetails: View {
                     }
                 }
             }
+
+            Rectangle()
+                .fill(Color.primary.opacity(0.06))
+                .frame(height: 1)
+
+            Button {
+                model.deleteTimelineItem(item)
+            } label: {
+                Label("删除总结", systemImage: "trash")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.red.opacity(0.85))
+            }
+            .buttonStyle(.plain)
+            .help("从时间线删除；保留原始记录和来源记忆")
         }
         .padding(9)
         .background(

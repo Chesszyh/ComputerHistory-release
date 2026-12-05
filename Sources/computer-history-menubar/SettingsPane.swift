@@ -50,7 +50,7 @@ struct SummarySettingsPane: View {
                 case .routing: routingEditor
                 case .collector: collectorEditor
                 case .backup: backupEditor
-                case .access: PermissionSetupPane(model: model)
+                case .access: PermissionSetupPane(model: model, embedded: true)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

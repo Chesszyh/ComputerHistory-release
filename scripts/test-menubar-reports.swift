@@ -151,6 +151,18 @@ struct ReportsRegression {
         model.showsSummarySettings = false
         model.showsReports = true
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        stage("weekly stepping and zero-padded date")
+        model.reportKind = .weekly
+        let startWeek = ReportPeriod(kind: .weekly, date: model.reportDate)
+        model.reportDate = Calendar.current.date(byAdding: .weekOfYear, value: -1, to: model.reportDate)!
+        model.loadReports()
+        wait { model.reportLoading }
+        let prevWeek = ReportPeriod(kind: .weekly, date: model.reportDate)
+        precondition(prevWeek.id != startWeek.id, "Weekly stepping must move to a previous week")
+        model.reportKind = .daily
+        model.reportDate = Date()
+        model.loadReports()
+        wait { model.reportLoading }
         stage("back navigation")
         click(30, 617)
         precondition(!model.showsReports, "Back button must return to the timeline")
