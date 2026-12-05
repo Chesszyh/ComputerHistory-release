@@ -61,7 +61,53 @@ final class StatusModel: ObservableObject {
     @Published private(set) var timelineLoading = true
     @Published private(set) var modelRequests: [ModelRequest] = []
     @Published private(set) var usageLoaded = false
-    @Published var showsReports = false
+    @Published var routes: [PanelRoute] = []
+
+    func push(_ route: PanelRoute) {
+        if routes.last == route { return }
+        routes.removeAll { $0 == route }
+        routes.append(route)
+        if route == .usage { refreshUsage() }
+    }
+
+    func pop() {
+        guard let popped = routes.popLast() else { return }
+        switch popped {
+        case .usage:
+            detailRequest = UUID()
+            detailTask?.cancel()
+            detailTask = nil
+            requestDetail = nil
+        case .detail:
+            detailRequest = UUID()
+            detailTask?.cancel()
+            detailTask = nil
+            if detail != nil { detail = nil }
+        case .editSummary:
+            if editingSummary != nil { editingSummary = nil }
+        case .reports, .trash, .settings:
+            break
+        }
+    }
+
+    private func setRoute(_ route: PanelRoute, active: Bool) {
+        if active {
+            push(route)
+        } else if routes.contains(route) {
+            routes.removeAll { $0 == route }
+            if route == .usage {
+                detailRequest = UUID()
+                detailTask?.cancel()
+                detailTask = nil
+                requestDetail = nil
+            }
+        }
+    }
+
+    var showsReports: Bool {
+        get { routes.contains(.reports) }
+        set { setRoute(.reports, active: newValue) }
+    }
     @Published var reportKind: ReportKind = .daily
     @Published var reportDate = Date()
     @Published private(set) var reportText = ""
@@ -78,12 +124,18 @@ final class StatusModel: ObservableObject {
     @Published private(set) var backupMessage = ""
     private var reportTask: Task<Void, Never>?
     private var reportLoadTask: Task<Void, Never>?
-    @Published var showsUsage = false { didSet { if showsUsage { refreshUsage() } } }
+    var showsUsage: Bool {
+        get { routes.contains(.usage) }
+        set { setRoute(.usage, active: newValue) }
+    }
     @Published var requestDetail: ModelRequest?
     @Published var requestError: String?
     @Published var usageFilter = ModelRequestFilter()
     @Published var expandedRequestGroups: Set<String> = []
-    @Published var showsSummarySettings = false
+    var showsSummarySettings: Bool {
+        get { routes.contains(.settings) }
+        set { setRoute(.settings, active: newValue) }
+    }
     @Published var summaryStage: SummarySettings.Stage = .tenMinute
     @Published var summaryDraft = ""
     @Published var summaryMessage: String?
@@ -124,14 +176,25 @@ final class StatusModel: ObservableObject {
     @Published var monthlyBudget = ""
     @Published var isSelectingSummaries = false
     @Published var selectedSummaryIDs: Set<String> = []
-    @Published var editingSummary: TimelineItem?
+    @Published var editingSummary: TimelineItem? {
+        didSet {
+            if editingSummary != nil {
+                if routes.last != .editSummary { push(.editSummary) }
+            } else {
+                routes.removeAll { $0 == .editSummary }
+            }
+        }
+    }
     @Published var editedTitle = ""
     @Published var editedSummary = ""
     @Published var editError: String?
     @Published var selectionMessage: String?
     @Published var invalidCorrections = 0
     @Published var timelineError: String?
-    @Published var showsTrash = false
+    var showsTrash: Bool {
+        get { routes.contains(.trash) }
+        set { setRoute(.trash, active: newValue) }
+    }
     @Published private(set) var deletedSummaries: [TimelineDeletions.Record] = []
     @Published private(set) var lastDeletedRecord: TimelineDeletions.Record?
     private var deletionUndoTask: Task<Void, Never>?
@@ -247,7 +310,15 @@ final class StatusModel: ObservableObject {
     /// 刚请求过立即生成。
     @Published private(set) var flushRequested = false
     /// 侧栏详情。为 nil 时面板保持单栏宽度。
-    @Published var detail: DetailContent?
+    @Published var detail: DetailContent? {
+        didSet {
+            if detail != nil {
+                if routes.last != .detail { push(.detail) }
+            } else {
+                routes.removeAll { $0 == .detail }
+            }
+        }
+    }
     /// 原地展开概要的行 id 集合。
     @Published var expandedRows: Set<String> = []
     /// 时间线展示条数上限，避免菜单过长。

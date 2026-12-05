@@ -25,35 +25,36 @@ struct SummarySettingsPane: View {
     }
 
     private var settingsBody: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            header
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-
-            Divider().opacity(0.4)
-
-            Picker("设置", selection: $model.settingsTab) {
-                ForEach(StatusModel.SettingsTab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 14)
-            .padding(.top, 10)
-            .padding(.bottom, 6)
-
-            Group {
-                switch model.settingsTab {
-                case .timeline: timelineEditor
-                case .prompts: promptEditor
-                case .model: modelEditor
-                case .routing: routingEditor
-                case .collector: collectorEditor
-                case .backup: backupEditor
-                case .access: PermissionSetupPane(model: model, embedded: true)
+        PanelPage(
+            title: "总结提示词与配置",
+            backHelp: "返回主面板",
+            backIdentifier: "summary-settings-back",
+            onBack: { model.showsSummarySettings = false }
+        ) {
+            VStack(alignment: .leading, spacing: 0) {
+                Picker("设置", selection: $model.settingsTab) {
+                    ForEach(StatusModel.SettingsTab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 14)
+                .padding(.top, 10)
+                .padding(.bottom, 6)
+
+                Group {
+                    switch model.settingsTab {
+                    case .timeline: timelineEditor
+                    case .prompts: promptEditor
+                    case .model: modelEditor
+                    case .routing: routingEditor
+                    case .collector: collectorEditor
+                    case .backup: backupEditor
+                    case .access: PermissionSetupPane(model: model, embedded: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
@@ -103,38 +104,6 @@ struct SummarySettingsPane: View {
             }
         }
         .padding(14)
-    }
-
-    private var header: some View {
-        HStack(alignment: .center, spacing: 10) {
-            Button {
-                model.showsSummarySettings = false
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 11, weight: .bold))
-                    Text("返回")
-                        .font(.system(size: 11, weight: .medium))
-                }
-                .foregroundStyle(Color.accentColor)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(Color.accentColor.opacity(0.12))
-                )
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("summary-settings-back")
-
-            Spacer()
-            Text("总结提示词与配置")
-                .font(.system(size: 12, weight: .semibold))
-            Spacer()
-
-            Color.clear.frame(width: 48, height: 20)
-        }
     }
 
     private var promptEditor: some View {

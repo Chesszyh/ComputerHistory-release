@@ -34,21 +34,30 @@ struct StatusPanel: View {
 
     var body: some View {
         Group {
-            if model.editingSummary != nil {
-                SummaryEditPane(model: model)
-            } else if model.showsTrash {
+            switch model.routes.last {
+            case .editSummary:
+                if model.editingSummary != nil {
+                    SummaryEditPane(model: model)
+                } else {
+                    listBody
+                }
+            case .trash:
                 TrashPane(model: model)
-            } else if model.showsReports {
+            case .reports:
                 ReportsPane(model: model)
-            } else if model.showsSummarySettings {
+            case .settings:
                 SummarySettingsPane(model: model)
-            } else if model.showsUsage {
+            case .usage:
                 ModelUsagePane(model: model)
-            } else if let detail = model.detail {
-                // 详情整屏替换列表。不作并排：MenuBarExtra 不会随内容变宽，
-                // 并排的第二栏会被裁在可视区外。
-                DetailPane(content: detail, model: model) { model.closeDetail() }
-            } else {
+            case .detail:
+                if let detail = model.detail {
+                    // 详情整屏替换列表。不作并排：MenuBarExtra 不会随内容变宽，
+                    // 并排的第二栏会被裁在可视区外。
+                    DetailPane(content: detail, model: model) { model.closeDetail() }
+                } else {
+                    listBody
+                }
+            case nil:
                 listBody
             }
         }
@@ -1348,24 +1357,7 @@ struct DetailPane: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 10) {
-            Button(action: onClose) {
-                HStack(spacing: 4) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 11, weight: .bold))
-                    Text("返回")
-                        .font(.system(size: 11, weight: .medium))
-                }
-                .foregroundStyle(Color.accentColor)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(Color.accentColor.opacity(0.12))
-                )
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help("返回时间线")
+            PanelBackButton(helpText: "返回时间线", action: onClose)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(content.title)
@@ -1662,35 +1654,15 @@ struct ModelUsagePane: View {
     private var filter: ModelRequestFilter { model.usageFilter }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 10) {
-                Button {
-                    if model.requestDetail != nil { model.requestDetail = nil }
-                    else { model.closeUsage() }
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 11, weight: .bold))
-                        Text("返回")
-                            .font(.system(size: 11, weight: .medium))
-                    }
-                    .foregroundStyle(Color.accentColor)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(Color.accentColor.opacity(0.12))
-                    )
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("usage-back")
-
-                Spacer()
-                Text(model.requestDetail == nil ? "总结用量与费用" : "请求详情")
-                    .font(.system(size: 12, weight: .semibold))
-                Spacer()
-
+        PanelPage(
+            title: model.requestDetail == nil ? "总结用量与费用" : "请求详情",
+            backHelp: model.requestDetail == nil ? "返回主面板" : "返回用量列表",
+            backIdentifier: "usage-back",
+            onBack: {
+                if model.requestDetail != nil { model.requestDetail = nil }
+                else { model.closeUsage() }
+            },
+            trailing: {
                 Button {
                     model.refreshSlow()
                     if let detail = model.requestDetail { model.openRequest(detail) }
@@ -1708,7 +1680,7 @@ struct ModelUsagePane: View {
                 .buttonStyle(.plain)
                 .help("刷新用量记录")
             }
-            Divider().opacity(0.4)
+        ) {
             ZStack(alignment: .topLeading) {
                 // 保留列表及其滚动控件，详情返回时继续使用原来的浏览位置。
                 ScrollView {
@@ -1760,7 +1732,9 @@ struct ModelUsagePane: View {
                         .id(request.id)
                 }
             }
-        }.font(.system(size: 11)).padding(14)
+            .font(.system(size: 11))
+            .padding(14)
+        }
     }
 
     private var filteredRequests: [ModelRequest] { filter.apply(model.modelRequests) }
@@ -2104,57 +2078,45 @@ struct PanelNavigationRow: View {
     }
 }
 
-struct PanelBackButton: View {
-    let action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            Label("返回", systemImage: "chevron.left").font(.system(size: 11, weight: .medium))
-                .foregroundStyle(Color.accentColor).padding(.horizontal, 8).padding(.vertical, 4)
-                .background(Color.accentColor.opacity(0.12)).clipShape(RoundedRectangle(cornerRadius: 6))
-                .contentShape(Rectangle())
-        }.buttonStyle(.plain)
-    }
-}
-
-
 struct TrashPane: View {
     @ObservedObject var model: StatusModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 10) {
-                PanelBackButton { model.showsTrash = false }
-                Spacer()
-                Text("回收站").font(.system(size: 13, weight: .semibold))
-                Spacer()
-                Text("\(model.deletedSummaries.count) 条").font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
+        PanelPage(
+            title: "回收站",
+            backHelp: "返回主面板",
+            onBack: { model.showsTrash = false },
+            trailing: {
+                Text("\(model.deletedSummaries.count) 条")
+                    .font(DesignTokens.Typography.monoCaption)
+                    .foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 10)
-            Divider().opacity(0.4)
-            if let error = model.timelineError {
-                Text(error).font(.system(size: 10)).foregroundStyle(.red).padding(.horizontal, 14)
-            }
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
-                    if model.deletedSummaries.isEmpty {
-                        VStack(spacing: 8) {
-                            Image(systemName: "trash")
-                                .font(.system(size: 22))
-                                .foregroundStyle(.tertiary)
-                            Text("回收站为空")
-                                .font(.system(size: 12))
-                                .foregroundStyle(.secondary)
+        ) {
+            VStack(alignment: .leading, spacing: 10) {
+                if let error = model.timelineError {
+                    Text(error).font(.system(size: 10)).foregroundStyle(.red).padding(.horizontal, 14).padding(.top, 8)
+                }
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 12) {
+                        if model.deletedSummaries.isEmpty {
+                            VStack(spacing: 8) {
+                                Image(systemName: "trash")
+                                    .font(.system(size: 22))
+                                    .foregroundStyle(.tertiary)
+                                Text("回收站为空")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .padding(.top, 40)
                         }
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(.top, 40)
-                    }
-                    ForEach(model.deletedSummaries) { record in
-                        TrashRecordCard(record: record, model: model)
-                    }
-                }.padding(.horizontal, 14).padding(.bottom, 14)
+                        ForEach(model.deletedSummaries) { record in
+                            TrashRecordCard(record: record, model: model)
+                        }
+                    }.padding(14)
+                }
             }
-        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
     }
 }
 
@@ -2198,43 +2160,31 @@ struct TrashRecordCard: View {
 struct SummaryEditPane: View {
     @ObservedObject var model: StatusModel
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Button { model.editingSummary = nil } label: {
-                    Label("返回", systemImage: "chevron.left")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(Color.accentColor)
-                        .padding(.horizontal, 8).padding(.vertical, 4)
-                        .background(Color.accentColor.opacity(0.12))
-                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                }.buttonStyle(.plain).help("返回时间线")
-                Spacer()
-                Text("编辑摘要").font(.system(size: 12, weight: .semibold))
-                Spacer()
-                Color.clear.frame(width: 48, height: 20)
+        PanelPage(title: "编辑摘要", backHelp: "返回时间线", onBack: { model.editingSummary = nil }) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("标题").font(.system(size: 11)).foregroundStyle(.secondary)
+                TextField("摘要标题", text: $model.editedTitle).textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier("summary-edit-title")
+                Text("内容").font(.system(size: 11)).foregroundStyle(.secondary)
+                TextEditor(text: $model.editedSummary).font(.system(size: 12))
+                    .padding(4).background(Color.primary.opacity(0.035))
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .accessibilityIdentifier("summary-edit-body")
+                Text("手动修改会保留，重算不会覆盖。")
+                    .font(.system(size: 10)).foregroundStyle(.secondary)
+                if let error = model.editError { Text(error).font(.system(size: 10)).foregroundStyle(.red) }
+                HStack {
+                    if model.editingSummary?.manualEdit == true {
+                        Button("恢复自动摘要") { model.saveSummaryEdit(restore: true) }
+                            .accessibilityIdentifier("summary-edit-restore")
+                    }
+                    Spacer()
+                    Button("取消") { model.editingSummary = nil }
+                    Button("保存") { model.saveSummaryEdit() }.keyboardShortcut(.defaultAction)
+                        .accessibilityIdentifier("summary-edit-save")
+                }.controlSize(.small)
             }
-            Divider()
-            Text("标题").font(.system(size: 11)).foregroundStyle(.secondary)
-            TextField("摘要标题", text: $model.editedTitle).textFieldStyle(.roundedBorder)
-                .accessibilityIdentifier("summary-edit-title")
-            Text("内容").font(.system(size: 11)).foregroundStyle(.secondary)
-            TextEditor(text: $model.editedSummary).font(.system(size: 12))
-                .padding(4).background(Color.primary.opacity(0.035))
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-                .accessibilityIdentifier("summary-edit-body")
-            Text("手动修改会保留，重算不会覆盖。")
-                .font(.system(size: 10)).foregroundStyle(.secondary)
-            if let error = model.editError { Text(error).font(.system(size: 10)).foregroundStyle(.red) }
-            HStack {
-                if model.editingSummary?.manualEdit == true {
-                    Button("恢复自动摘要") { model.saveSummaryEdit(restore: true) }
-                        .accessibilityIdentifier("summary-edit-restore")
-                }
-                Spacer()
-                Button("取消") { model.editingSummary = nil }
-                Button("保存") { model.saveSummaryEdit() }.keyboardShortcut(.defaultAction)
-                    .accessibilityIdentifier("summary-edit-save")
-            }.controlSize(.small)
-        }.padding(16)
+            .padding(14)
+        }
     }
 }

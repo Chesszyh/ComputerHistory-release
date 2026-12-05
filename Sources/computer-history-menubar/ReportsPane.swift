@@ -31,18 +31,29 @@ struct ReportsPane: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                PanelBackButton(action: { model.showsReports = false })
-                    .accessibilityIdentifier("reports-back")
-                Spacer()
-                Text("日报、周报与导出").font(.system(size: 12, weight: .semibold))
-                Spacer()
-                Button { model.loadReports() } label: { Image(systemName: "arrow.clockwise") }
-                    .disabled(model.reportBusy)
+        PanelPage(
+            title: "日报、周报与导出",
+            backHelp: "返回主面板",
+            backIdentifier: "reports-back",
+            onBack: { model.showsReports = false },
+            trailing: {
+                Button { model.loadReports() } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 24, height: 24)
+                        .background(
+                            RoundedRectangle(cornerRadius: DesignTokens.Radius.sm, style: .continuous)
+                                .fill(Color.primary.opacity(0.06))
+                        )
+                }
+                .buttonStyle(.plain)
+                .disabled(model.reportBusy)
+                .help("刷新报告")
             }
-            Divider()
-            HStack(spacing: DesignTokens.Spacing.sm) {
+        ) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: DesignTokens.Spacing.sm) {
                 Picker("报告", selection: Binding(get: { model.reportKind }, set: { model.reportKind = $0; model.loadReports() })) {
                     ForEach(ReportKind.allCases, id: \.self) { Text($0.label).tag($0) }
                 }.labelsHidden().pickerStyle(.segmented)
@@ -142,14 +153,15 @@ struct ReportsPane: View {
                 Button("导出…", action: save)
                     .disabled(model.reportBusy || model.reportLoading || (!exportMaterial && model.reportText.isEmpty))
             }.controlSize(.small)
-            if let error = model.reportError {
-                ScrollView { Text(error).foregroundStyle(.red).textSelection(.enabled) }.frame(maxHeight: 65)
-            } else if let message = model.reportMessage {
-                Text(message).foregroundStyle(.secondary)
+                if let error = model.reportError {
+                    ScrollView { Text(error).foregroundStyle(.red).textSelection(.enabled) }.frame(maxHeight: 65)
+                } else if let message = model.reportMessage {
+                    Text(message).foregroundStyle(.secondary)
+                }
             }
+            .font(.system(size: 11))
+            .padding(14)
         }
-        .font(.system(size: 11))
-        .padding(14)
     }
 
     private func save() {

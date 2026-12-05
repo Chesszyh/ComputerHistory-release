@@ -260,6 +260,13 @@ struct HistoryRegression {
         precondition(detailsModel.lastDeletedRecord == nil, "Undo must clear undo banner")
         RunLoop.main.run(until: Date().addingTimeInterval(0.4))
         precondition(detailsModel.timelineGroups.flatMap(\.items).contains { $0.id == bookingForDelete.id }, "Undo must restore deleted summary")
+        detailsModel.push(.trash)
+        detailsModel.push(.reports)
+        precondition(detailsModel.routes == [.trash, .reports], "Route stack must preserve navigation order")
+        detailsModel.pop()
+        precondition(detailsModel.routes == [.trash], "Pop must return to previous route")
+        detailsModel.pop()
+        precondition(detailsModel.routes.isEmpty, "Pop must clear route stack back to timeline")
         let aside = ActivityFragment.details(files: [memory], activities: activity.sourceIncidental)
         let disclosure = NSHostingView(rootView: IncidentalActivities(details: aside, count: 1, collapsible: true).padding(14).frame(width: 340))
         window.contentView = disclosure
